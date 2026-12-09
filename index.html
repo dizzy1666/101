@@ -1264,10 +1264,10 @@
   <script type="module">
     /**
      * ============================================================================
-     * 0. БЕЗПЕЧНА ІНІЦІАЛІЗАЦІЯ  SDK ТА FIREBASE (З ОБРОБКОЮ CSP)
+     * 0. БЕЗПЕЧНА ІНІЦІАЛІЗАЦІЯ DISCORD SDK ТА FIREBASE (З ОБРОБКОЮ CSP)
      * ============================================================================
      */
-    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || 1580247294798856337;
+    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || "ВСТАВТЕ_ВАШ_APPLICATION_ID_ТУТ";
     let discordSdk = null;
     let isDiscordActivity = false;
     let discordChannelRoomCode = null;
@@ -1320,68 +1320,73 @@
         const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
         const { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
         const fs = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-        firestoreOps = fs;
+      } catch (e) {
+        console.warn('Firebase init info:', e);
+      }
+    }
+  </script>
+  <script>
+    /**
+     * ============================================================================
+     * 0. СТАТУС МЕРЕЖІ ТА БЕЗПЕЧНА ІНІЦІАЛІЗАЦІЯ DISCORD ACTIVITY
+     * ============================================================================
+     */
+    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || "ВСТАВТЕ_ВАШ_APPLICATION_ID_ТУТ";
+    let discordSdk = null;
+    let isDiscordActivity = false;
+    let discordChannelRoomCode = null;
 
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = fs.getFirestore(app);
+    function updateNetworkStatusLabel() {
+      const statusEl = document.getElementById('onlineStatusBadge');
+      if (!statusEl) return;
+      const params = new URLSearchParams(window.location.search);
+      isDiscordActivity = params.has('frame_id');
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        onAuthStateChanged(auth, (user) => {
-          currentUser = user;
-          if (user) {
-            statusEl.textContent = 'МЕРЕЖА: ОНЛАЙН ГОТОВИЙ';
-            statusEl.style.color = '#34d399';
-          }
-        });
-      } catch (err) {
-        statusEl.textContent = 'МЕРЕЖА: ОФЛАЙН-РЕЖИМ (БОТИ ТА HOT-SEAT)';
+      if (isDiscordActivity) {
+        document.getElementById('discordModeBadge')?.classList.remove('hidden');
+        document.getElementById('discordQuickJoinBar')?.classList.remove('hidden');
+        statusEl.textContent = 'МЕРЕЖА: ОФЛАЙН-РЕЖИМ (БОТИ ТА HOT-SEAT ДОСТУПНІ)';
         statusEl.style.color = '#fbbf24';
+      } else {
+        statusEl.textContent = 'МЕРЕЖА: ЛОКАЛЬНИЙ РЕЖИМ (БОТИ ТА HOT-SEAT ГОТОВІ)';
+        statusEl.style.color = '#34d399';
       }
     }
 
-    async function joinOrCreateDiscordChannelRoom() {
-      if (!db || !currentUser || !firestoreOps) {
-        showOnlineError('Онлайн-база недоступна в поточному режимі. Оберіть «1. Проти ботів» або «3. На одному екрані».');
-        return;
-      }
-      const code = discordChannelRoomCode || generateRoomCode();
-      const nick = (document.getElementById('inpPlayerNick').value || 'DISCORD').trim().toUpperCase().slice(0, 12);
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-
+    async function initDiscordSDK() {
       try {
-        const snap = await firestoreOps.getDoc(roomRef);
-        if (!snap.exists()) {
-          saveRulesFromUI();
-          await firestoreOps.setDoc(roomRef, {
-            code,
-            status: 'lobby',
-            hostUid: currentUser.uid,
-            rules: { ...rules },
-            lobbyPlayers: [
-              { uid: currentUser.uid, name: nick, isBot: false, avatarColor: PLAYER_COLORS[0] }
-            ],
-            gameState: null,
-            updatedAt: Date.now()
-          });
-          onlineRoomCode = code;
-          isRoomHost = true;
-          SoundFX.init();
-          SoundFX.suitOrder();
-          subscribeToOnlineRoom(code);
-        } else {
-          document.getElementById('inpRoomCode').value = code;
-          await joinOnlineRoom();
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has('frame_id')) return;
+
+        isDiscordActivity = true;
+        document.getElementById('discordModeBadge')?.classList.remove('hidden');
+        document.getElementById('discordQuickJoinBar')?.classList.remove('hidden');
+
+        if (window.DiscordSDK && DISCORD_CLIENT_ID && !DISCORD_CLIENT_ID.includes('ВСТАВТЕ')) {
+          discordSdk = new window.DiscordSDK(DISCORD_CLIENT_ID);
+          await discordSdk.ready();
+          if (discordSdk.instanceId) {
+            let hash = 0;
+            for (let i = 0; i < discordSdk.instanceId.length; i++) {
+              hash = ((hash << 5) - hash) + discordSdk.instanceId.charCodeAt(i);
+              hash |= 0;
+            }
+            discordChannelRoomCode = String(1000 + (Math.abs(hash) % 9000));
+          }
         }
-      } catch (e) {
-        showOnlineError('Помилка підключення до кімнати Discord-каналу.');
+      } catch (err) {
+        console.warn('Discord SDK info:', err);
       }
+    }
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-101-game';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firestoreOps = null;
+
+    async function joinOrCreateDiscordChannelRoom() {
+      showOnlineError('Онлайн-кімнати наразі вимкнені без зовнішнього сервера. Оберіть «1. Проти ботів» або «3. На одному екрані».');
     }
 
     /**
@@ -1762,95 +1767,17 @@
 
     function showOnlineError(msg) {
       const el = document.getElementById('onlineErrorMsg');
+      if (!el) return;
       el.textContent = msg;
       el.classList.remove('hidden');
     }
 
     async function createOnlineRoom() {
-      if (!db || !currentUser || !firestoreOps) {
-        showOnlineError('Онлайн-база недоступна в цьому середовищі. Оберіть «1. Проти ботів» або «3. На одному екрані».');
-        return;
-      }
-      saveRulesFromUI();
-      SoundFX.init();
-      SoundFX.suitOrder();
-
-      const nick = (document.getElementById('inpPlayerNick').value || 'ХОСТ').trim().toUpperCase().slice(0, 12);
-      const code = generateRoomCode();
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-
-      const initialLobbyData = {
-        code,
-        status: 'lobby',
-        hostUid: currentUser.uid,
-        rules: { ...rules },
-        lobbyPlayers: [
-          { uid: currentUser.uid, name: nick, isBot: false, avatarColor: PLAYER_COLORS[0] }
-        ],
-        gameState: null,
-        updatedAt: Date.now()
-      };
-
-      try {
-        await firestoreOps.setDoc(roomRef, initialLobbyData);
-        onlineRoomCode = code;
-        isRoomHost = true;
-        subscribeToOnlineRoom(code);
-      } catch (e) {
-        showOnlineError('Не вдалося створити кімнату. Спробуйте ще раз.');
-      }
+      showOnlineError('Онлайн-кімнати недоступні без підключеної бази даних. Оберіть «1. Проти ботів» або «3. На одному екрані» та натисніть «ПОЧАТИ ГРУ».');
     }
 
     async function joinOnlineRoom() {
-      if (!db || !currentUser || !firestoreOps) {
-        showOnlineError('Онлайн-база недоступна в цьому середовищі.');
-        return;
-      }
-      const code = (document.getElementById('inpRoomCode').value || '').trim();
-      if (code.length !== 4) {
-        showOnlineError('Введіть 4-значний код кімнати!');
-        return;
-      }
-      const nick = (document.getElementById('inpPlayerNick').value || 'ГРАВЕЦЬ').trim().toUpperCase().slice(0, 12);
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-
-      try {
-        const snap = await firestoreOps.getDoc(roomRef);
-        if (!snap.exists()) {
-          showOnlineError(`Кімнату #${code} не знайдено!`);
-          return;
-        }
-        const data = snap.data();
-        if (data.status !== 'lobby') {
-          showOnlineError('Гра в цій кімнаті вже розпочалась!');
-          return;
-        }
-        const existingIdx = data.lobbyPlayers.findIndex(p => p.uid === currentUser.uid);
-        if (existingIdx === -1) {
-          if (data.lobbyPlayers.length >= 4) {
-            showOnlineError('Кімната заповнена (максимум 4 гравці)!');
-            return;
-          }
-          const updatedList = [
-            ...data.lobbyPlayers,
-            {
-              uid: currentUser.uid,
-              name: nick,
-              isBot: false,
-              avatarColor: PLAYER_COLORS[data.lobbyPlayers.length]
-            }
-          ];
-          await firestoreOps.updateDoc(roomRef, { lobbyPlayers: updatedList, updatedAt: Date.now() });
-        }
-
-        onlineRoomCode = code;
-        isRoomHost = (data.hostUid === currentUser.uid);
-        SoundFX.init();
-        SoundFX.suitOrder();
-        subscribeToOnlineRoom(code);
-      } catch (e) {
-        showOnlineError('Помилка підключення до кімнати.');
-      }
+      showOnlineError('Онлайн-кімнати недоступні без підключеної бази даних. Оберіть «1. Проти ботів» або «3. На одному екрані».');
     }
 
     function subscribeToOnlineRoom(code) {
@@ -3110,14 +3037,14 @@
 
     window.onload = async function () {
       try {
+        updateNetworkStatusLabel();
         loadRulesToUI();
         renderHotseatNameInputs();
-      } catch (e) {}
+      } catch (e) {
+        console.error('Init UI error:', e);
+      }
       try {
         await initDiscordSDK();
-      } catch (e) {}
-      try {
-        await initFirebase();
       } catch (e) {}
     };
   </script>
