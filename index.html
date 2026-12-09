@@ -3013,5 +3013,55 @@
       } catch (e) {}
     };
   </script>
+
+  <!-- АВАРІЙНИЙ ЗАХИСТ КНОПОК ДЛЯ DISCORD ACTIVITY (ПРАЦЮЄ ЗАВЖДИ) -->
+  <script>
+    (function () {
+      function safeCall(fnName, arg) {
+        if (typeof window[fnName] === 'function') {
+          return window[fnName](arg);
+        }
+      }
+
+      document.addEventListener('click', function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+        if (!target) return;
+
+        const id = target.id || '';
+        const text = (target.textContent || '').trim().toUpperCase();
+
+        if (id === 'modeBtnSolo' || text.indexOf('1. ПРОТИ БОТІВ') !== -1) {
+          safeCall('selectGameMode', 'solo');
+          return;
+        }
+        if (id === 'modeBtnOnline' || text.indexOf('2. ОНЛАЙН КІМНАТА') !== -1) {
+          safeCall('selectGameMode', 'online');
+          return;
+        }
+        if (id === 'modeBtnHotseat' || text.indexOf('3. НА ОДНОМУ ЕКРАНІ') !== -1) {
+          safeCall('selectGameMode', 'hotseat');
+          return;
+        }
+
+        if (text.indexOf('КЛАСИЧНІ 101') !== -1) {
+          safeCall('applyPreset', 'classic');
+          return;
+        }
+        if (text.indexOf('ХАРДКОР') !== -1) {
+          safeCall('applyPreset', 'hardcore');
+          return;
+        }
+        if (text.indexOf('БЕЗУМСТВО') !== -1) {
+          safeCall('applyPreset', 'chaos');
+          return;
+        }
+
+        if (text.indexOf('ПОЧАТИ ГРУ') !== -1) {
+          safeCall('startLocalOrSoloMatch');
+          return;
+        }
+      }, true);
+    })();
+  </script>
 </body>
 </html>
