@@ -693,7 +693,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3</span></h1>
+        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.1</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -1373,6 +1373,13 @@
       );
     }
 
+    function formatDbError(err, fallbackMsg) {
+      const details = err && (err.message || err.details || err.code)
+        ? ` (${[err.code, err.message, err.details].filter(Boolean).join(' — ')})`
+        : '';
+      return `${fallbackMsg}${details}`;
+    }
+
     async function initSupabase() {
       currentUser = { uid: getClientUid() };
       const statusEl = document.getElementById('onlineStatusBadge');
@@ -1496,7 +1503,7 @@
         subscribeToOnlineRoom(code);
       } catch (err) {
         console.error('Discord channel room error:', err);
-        showOnlineError('Помилка підключення до кімнати каналу в Supabase.');
+        showOnlineError(formatDbError(err, 'Помилка підключення до кімнати каналу в Supabase.'));
       }
     }
 
@@ -1538,11 +1545,12 @@
       try {
         let code = generateRoomCode();
         for (let attempt = 0; attempt < 5; attempt++) {
-          const { data: check } = await supabaseClient
+          const { data: check, error: checkErr } = await supabaseClient
             .from('rooms_101')
             .select('code')
             .eq('code', code)
             .maybeSingle();
+          if (checkErr) throw checkErr;
           if (!check) break;
           code = generateRoomCode();
         }
@@ -1572,7 +1580,7 @@
         subscribeToOnlineRoom(code);
       } catch (err) {
         console.error('Create room error:', err);
-        showOnlineError('Не вдалося створити кімнату. Перевірте таблицю rooms_101 у Supabase.');
+        showOnlineError(formatDbError(err, 'Не вдалося створити кімнату. Перевірте таблицю rooms_101 у Supabase.'));
       }
     }
 
@@ -1638,7 +1646,7 @@
         subscribeToOnlineRoom(code);
       } catch (err) {
         console.error('Join room error:', err);
-        showOnlineError('Не вдалося увійти в кімнату.');
+        showOnlineError(formatDbError(err, 'Не вдалося увійти в кімнату.'));
       }
     }
 
