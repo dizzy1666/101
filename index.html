@@ -723,19 +723,19 @@
 
       <div class="modes-grid">
         <!-- Режим 1: Проти ШІ -->
-        <button id="modeBtnSolo" onclick="selectGameMode('solo')" class="pixel-btn bg-amber-400 mode-card-btn ring-selected">
+        <button id="modeBtnSolo" type="button" onclick="window.selectGameMode('solo')" class="pixel-btn bg-amber-400 mode-card-btn ring-selected">
           <span class="mode-card-title">1. ПРОТИ БОТІВ</span>
           <span class="mode-card-desc">Одиночна гра проти 1–3 розумних ШІ</span>
         </button>
 
         <!-- Режим 2: Онлайн мультиплеєр -->
-        <button id="modeBtnOnline" onclick="selectGameMode('online')" class="pixel-btn bg-sky-600 mode-card-btn">
+        <button id="modeBtnOnline" type="button" onclick="window.selectGameMode('online')" class="pixel-btn bg-sky-600 mode-card-btn">
           <span class="mode-card-title">2. ОНЛАЙН КІМНАТА</span>
           <span class="mode-card-desc">Гра з друзями по мережі за 4-значним кодом</span>
         </button>
 
         <!-- Режим 3: Локальний Hot-Seat -->
-        <button id="modeBtnHotseat" onclick="selectGameMode('hotseat')" class="pixel-btn bg-purple-600 mode-card-btn">
+        <button id="modeBtnHotseat" type="button" onclick="window.selectGameMode('hotseat')" class="pixel-btn bg-purple-600 mode-card-btn">
           <span class="mode-card-title">3. НА ОДНОМУ ЕКРАНІ</span>
           <span class="mode-card-desc">Локальна гра (Hot-Seat) для 2–4 гравців</span>
         </button>
@@ -1002,7 +1002,7 @@
 
     <!-- Кнопка старту для Соло / Hot-Seat -->
     <div id="startSoloHotseatWrap" class="start-btn-wrap">
-      <button onclick="startLocalOrSoloMatch()" class="pixel-btn bg-amber-400" style="font-size: 13px; padding: 14px 28px; letter-spacing: 1px;">
+      <button type="button" onclick="window.startLocalOrSoloMatch()" class="pixel-btn bg-amber-400" style="font-size: 13px; padding: 14px 28px; letter-spacing: 1px;">
         ► ПОЧАТИ ГРУ ◄
       </button>
     </div>
@@ -1267,7 +1267,7 @@
      * 0. БЕЗПЕЧНА ІНІЦІАЛІЗАЦІЯ DISCORD SDK ТА FIREBASE (З ОБРОБКОЮ CSP)
      * ============================================================================
      */
-    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || 1580247294798856337;
+    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || "ВСТАВТЕ_ВАШ_APPLICATION_ID_ТУТ";
     let discordSdk = null;
     let isDiscordActivity = false;
     let discordChannelRoomCode = null;
@@ -1699,40 +1699,52 @@
 
     function selectGameMode(mode) {
       gameMode = mode;
-      SoundFX.cardPlay();
+      try {
+        SoundFX.cardPlay();
+      } catch (e) {}
 
       const btnSolo = document.getElementById('modeBtnSolo');
       const btnOnline = document.getElementById('modeBtnOnline');
       const btnHotseat = document.getElementById('modeBtnHotseat');
 
-      [btnSolo, btnOnline, btnHotseat].forEach(b => b.classList.remove('ring-selected'));
+      [btnSolo, btnOnline, btnHotseat].forEach(b => {
+        if (b) b.classList.remove('ring-selected');
+      });
 
-      document.getElementById('panelOnlineSetup').classList.add('hidden');
-      document.getElementById('panelHotseatSetup').classList.add('hidden');
-      document.getElementById('startSoloHotseatWrap').classList.remove('hidden');
-      document.getElementById('rowSoloBotCount').classList.remove('hidden');
+      const panelOnline = document.getElementById('panelOnlineSetup');
+      const panelHotseat = document.getElementById('panelHotseatSetup');
+      const startWrap = document.getElementById('startSoloHotseatWrap');
+      const rowBots = document.getElementById('rowSoloBotCount');
+
+      if (panelOnline) panelOnline.classList.add('hidden');
+      if (panelHotseat) panelHotseat.classList.add('hidden');
+      if (startWrap) startWrap.classList.remove('hidden');
+      if (rowBots) rowBots.classList.remove('hidden');
 
       if (mode === 'solo') {
-        btnSolo.classList.add('ring-selected');
+        if (btnSolo) btnSolo.classList.add('ring-selected');
         if (rules.botCount === 0) {
-          document.getElementById('cfgBotCount').value = '2';
+          const botSel = document.getElementById('cfgBotCount');
+          if (botSel) botSel.value = '2';
           saveRulesFromUI();
         }
       } else if (mode === 'online') {
-        btnOnline.classList.add('ring-selected');
-        document.getElementById('panelOnlineSetup').classList.remove('hidden');
-        document.getElementById('startSoloHotseatWrap').classList.add('hidden');
-        document.getElementById('rowSoloBotCount').classList.add('hidden');
+        if (btnOnline) btnOnline.classList.add('ring-selected');
+        if (panelOnline) panelOnline.classList.remove('hidden');
+        if (startWrap) startWrap.classList.add('hidden');
+        if (rowBots) rowBots.classList.add('hidden');
       } else if (mode === 'hotseat') {
-        btnHotseat.classList.add('ring-selected');
-        document.getElementById('panelHotseatSetup').classList.remove('hidden');
+        if (btnHotseat) btnHotseat.classList.add('ring-selected');
+        if (panelHotseat) panelHotseat.classList.remove('hidden');
         renderHotseatNameInputs();
       }
     }
 
     function renderHotseatNameInputs() {
-      const count = parseInt(document.getElementById('cfgHotseatHumans').value, 10);
+      const countEl = document.getElementById('cfgHotseatHumans');
+      const count = countEl ? parseInt(countEl.value, 10) : 2;
       const grid = document.getElementById('hotseatNamesGrid');
+      if (!grid) return;
       grid.innerHTML = '';
       for (let i = 0; i < count; i++) {
         grid.innerHTML += `
@@ -3097,9 +3109,16 @@
     });
 
     window.onload = async function () {
-      loadRulesToUI();
-      await initDiscordSDK();
-      initFirebase();
+      try {
+        loadRulesToUI();
+        renderHotseatNameInputs();
+      } catch (e) {}
+      try {
+        await initDiscordSDK();
+      } catch (e) {}
+      try {
+        await initFirebase();
+      } catch (e) {}
     };
   </script>
 </body>
