@@ -693,7 +693,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.1</span></h1>
+        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.2</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -1350,6 +1350,159 @@
     let onlinePollTimer = null;
     let lastRoomUpdatedAt = 0;
 
+    function formatDbError(err, fallbackMsg) {
+      if (!err) return fallbackMsg;
+      const parts = [];
+      if (err.code) parts.push(`code=${err.code}`);
+      if (err.status) parts.push(`status=${err.status}`);
+      if (err.message) parts.push(err.message);
+      if (err.details) parts.push(err.details);
+      if (err.hint) parts.push(err.hint);
+      const detail = parts.join(' | ');
+      return detail ? `${fallbackMsg} (${detail})` : fallbackMsg;
+    }
+
+    function createDirectRestSupabaseClient(baseUrl, apiKey) {
+      const cleanBase = baseUrl.replace(/\/+$/, '');
+      const buildHeaders = (prefer) => {
+        const h = {
+          'apikey': apiKey,
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        };
+        if (prefer) h['Prefer'] = prefer;
+        return h;
+      };
+
+      return {
+        from(table) {
+          const tableUrl = `${cleanBase}/rest/v1/${encodeURIComponent(table)}`;
+          return {
+            select(columns = '*') {
+              const filters = [];
+              let isMaybeSingle = false;
+
+              const exec = async () => {
+                const params = new URLSearchParams();
+                params.set('select', columns);
+                for (const f of filters) {
+                  params.set(f.col, `${f.op}.${f.val}`);
+                }
+                if (isMaybeSingle) params.set('limit', '1');
+                const url = `${tableUrl}?${params.toString()}`;
+                const res = await fetch(url, {
+                  method: 'GET',
+                  headers: buildHeaders()
+                });
+                const text = await res.text();
+                let parsed = null;
+                try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = text; }
+                if (!res.ok) {
+                  return {
+                    data: null,
+                    error: {
+                      status: res.status,
+                      message: (parsed && parsed.message) || res.statusText || 'REST GET error',
+                      details: parsed && parsed.details,
+                      hint: parsed && parsed.hint,
+                      code: parsed && parsed.code
+                    }
+                  };
+                }
+                const rows = Array.isArray(parsed) ? parsed : [];
+                return { data: isMaybeSingle ? (rows[0] || null) : rows, error: null };
+              };
+
+              const builder = {
+                eq(col, val) {
+                  filters.push({ col, op: 'eq', val });
+                  return builder;
+                },
+                maybeSingle() {
+                  isMaybeSingle = true;
+                  return exec();
+                },
+                then(resolve, reject) {
+                  return exec().then(resolve, reject);
+                }
+              };
+              return builder;
+            },
+
+            async insert(payload) {
+              const res = await fetch(tableUrl, {
+                method: 'POST',
+                headers: buildHeaders('return=representation'),
+                body: JSON.stringify(payload)
+              });
+              const text = await res.text();
+              let parsed = null;
+              try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = text; }
+              if (!res.ok) {
+                return {
+                  data: null,
+                  error: {
+                    status: res.status,
+                    message: (parsed && parsed.message) || res.statusText || 'REST INSERT error',
+                    details: parsed && parsed.details,
+                    hint: parsed && parsed.hint,
+                    code: parsed && parsed.code
+                  }
+                };
+              }
+              return { data: parsed, error: null };
+            },
+
+            update(patchObj) {
+              const filters = [];
+              const builder = {
+                eq(col, val) {
+                  filters.push({ col, op: 'eq', val });
+                  return builder;
+                },
+                async then(resolve, reject) {
+                  try {
+                    const params = new URLSearchParams();
+                    for (const f of filters) {
+                      params.set(f.col, `eq.${f.val}`);
+                    }
+                    const qs = params.toString();
+                    const url = qs ? `${tableUrl}?${qs}` : tableUrl;
+                    const res = await fetch(url, {
+                      method: 'PATCH',
+                      headers: buildHeaders('return=representation'),
+                      body: JSON.stringify(patchObj)
+                    });
+                    const text = await res.text();
+                    let parsed = null;
+                    try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = text; }
+                    if (!res.ok) {
+                      resolve({
+                        data: null,
+                        error: {
+                          status: res.status,
+                          message: (parsed && parsed.message) || res.statusText || 'REST UPDATE error',
+                          details: parsed && parsed.details,
+                          hint: parsed && parsed.hint,
+                          code: parsed && parsed.code
+                        }
+                      });
+                      return;
+                    }
+                    resolve({ data: parsed, error: null });
+                  } catch (err) {
+                    if (reject) reject(err);
+                    else resolve({ data: null, error: err });
+                  }
+                }
+              };
+              return builder;
+            }
+          };
+        }
+      };
+    }
+
     function getClientUid() {
       let uid = null;
       try {
@@ -1373,13 +1526,6 @@
       );
     }
 
-    function formatDbError(err, fallbackMsg) {
-      const details = err && (err.message || err.details || err.code)
-        ? ` (${[err.code, err.message, err.details].filter(Boolean).join(' — ')})`
-        : '';
-      return `${fallbackMsg}${details}`;
-    }
-
     async function initSupabase() {
       currentUser = { uid: getClientUid() };
       const statusEl = document.getElementById('onlineStatusBadge');
@@ -1393,14 +1539,15 @@
       }
 
       try {
-        if (!window.supabase && typeof window.createClient !== 'function') {
-          const mod = await import('https://esm.sh/@supabase/supabase-js@2');
-          if (mod && mod.createClient) {
-            window.createClient = mod.createClient;
-          }
-        }
-        if (typeof window.createClient === 'function') {
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        } else if (typeof window.createClient === 'function') {
           supabaseClient = window.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        } else {
+          supabaseClient = createDirectRestSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+
+        if (supabaseClient) {
           if (statusEl) {
             statusEl.textContent = 'МЕРЕЖА: SUPABASE ОНЛАЙН';
             statusEl.style.color = '#34d399';
