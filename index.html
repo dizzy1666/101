@@ -1334,7 +1334,7 @@
     let firestoreOps = null;
 
     async function joinOrCreateDiscordChannelRoom() {
-      showOnlineError('Онлайн-кімнати наразі вимкнені без зовнішнього сервера. Оберіть «1. Проти ботів» або «3. На одному екрані».');
+      showOnlineError('Онлайн-кімнати тимчасово вимкнені (немає підключеного сервера). Оберіть «1. Проти ботів» або «3. На одному екрані».');
     }
 
     /**
@@ -1721,7 +1721,11 @@
     }
 
     async function createOnlineRoom() {
-      showOnlineError('Онлайн-кімнати недоступні без підключеної бази даних. Оберіть «1. Проти ботів» або «3. На одному екрані» та натисніть «ПОЧАТИ ГРУ».');
+      showOnlineError('Онлайн-кімнати тимчасово вимкнені (немає підключеного сервера). Оберіть «1. Проти ботів» або «3. На одному екрані».');
+    }
+
+    async function joinOnlineRoom() {
+      showOnlineError('Онлайн-кімнати тимчасово вимкнені (немає підключеного сервера). Оберіть «1. Проти ботів» або «3. На одному екрані».');
     }
 
     async function joinOnlineRoom() {
@@ -3058,6 +3062,31 @@
 
         if (text.indexOf('ПОЧАТИ ГРУ') !== -1) {
           safeCall('startLocalOrSoloMatch');
+          return;
+        }
+
+        if (id === 'btnSoundToggle' || text.indexOf('ЗВУК:') !== -1) {
+          safeCall('toggleSound');
+          return;
+        }
+        if (id === 'btnRulesModalInGame' || text === 'ПРАВИЛА') {
+          safeCall('toggleRulesPreviewModal', true);
+          return;
+        }
+        if (id === 'btnToMenu' || text === 'МЕНЮ') {
+          safeCall('confirmReturnToMenu');
+          return;
+        }
+        if (text.indexOf('СТВОРИТИ КІМНАТУ') !== -1) {
+          safeCall('createOnlineRoom');
+          return;
+        }
+        if (text === 'УВІЙТИ') {
+          safeCall('joinOnlineRoom');
+          return;
+        }
+        if (text.indexOf('КІМНАТА КАНАЛУ') !== -1) {
+          safeCall('joinOrCreateDiscordChannelRoom');
           return;
         }
       }, true);
