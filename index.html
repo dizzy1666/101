@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>101 — Піксельна Карткова Гра</title>
+  <!-- Підключення Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Піксельний шрифт з підтримкою кирилиці -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    /* Базові стилі 16-бітної піксельної естетики */
+    :root {
+      --felt-dark: #0f3822;
+      --felt-light: #164e31;
+      --pixel-border: #0a0a0c;
+      --panel-bg: #1e2430;
+      --panel-highlight: #2c3547;
+      --gold: #fbbf24;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      image-rendering: pixelated;
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    body {
+      background-color: var(--felt-dark);
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0),
+        radial-gradient(rgba(0, 0, 0, 0.22) 1px, transparent 0);
+      background-size: 16px 16px;
+      background-position: 0 0, 8px 8px;
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Піксельні рамки з ретро-тінню */
+    .pixel-box {
+      background-color: var(--panel-bg);
+      border: 4px solid var(--pixel-border);
+      box-shadow:
+        inset 3px 3px 0px rgba(255, 255, 255, 0.12),
+        inset -3px -3px 0px rgba(0, 0, 0, 0.45),
+        4px 4px 0px rgba(0, 0, 0, 0.65);
+    }
+
+    .pixel-box-gold {
+      background-color: #292118;
+      border: 4px solid var(--pixel-border);
+      box-shadow:
+        inset 3px 3px 0px rgba(251, 191, 36, 0.35),
+        inset -3px -3px 0px rgba(0, 0, 0, 0.6),
+        4px 4px 0px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Піксельні кнопки */
+    .pixel-btn {
+      border: 3px solid var(--pixel-border);
+      box-shadow:
+        inset 2px 2px 0px rgba(255, 255, 255, 0.3),
+        inset -2px -2px 0px rgba(0, 0, 0, 0.4),
+        3px 3px 0px rgba(0, 0, 0, 0.7);
+      transition: transform 0.06s steps(2), filter 0.1s;
+      cursor: pointer;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow:
+        inset 2px 2px 0px rgba(0, 0, 0, 0.4),
+        1px 1px 0px rgba(0, 0, 0, 0.7);
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Дизайн гральної карти */
+    .playing-card {
+      width: 68px;
+      height: 98px;
+      background-color: #fcfbf7;
+      border: 3px solid #0a0a0c;
+      box-shadow:
+        inset 2px 2px 0px #ffffff,
+        inset -2px -2px 0px #cbd5e1,
+        3px 3px 0px rgba(0, 0, 0, 0.65);
+      position: relative;
+      transition: transform 0.12s steps(3), box-shadow 0.12s;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .playing-card {
+        width: 82px;
+        height: 118px;
+      }
+    }
+
+    .playing-card.playable {
+      cursor: pointer;
+      border-color: #fbbf24;
+      box-shadow:
+        0 0 0 2px #fbbf24,
+        3px 5px 0px rgba(0, 0, 0, 0.75);
+    }
+
+    .playing-card.playable:hover {
+      transform: translateY(-10px);
+    }
+
+    .playing-card.selected {
+      transform: translateY(-16px) !important;
+      border-color: #22c55e;
+      box-shadow:
+        0 0 0 3px #22c55e,
+        4px 8px 0px rgba(0, 0, 0, 0.8);
+    }
+
+    .playing-card.disabled-card {
+      filter: brightness(0.75);
+      cursor: not-allowed;
+    }
+
+    /* Сорочка карти */
+    .card-back {
+      background-color: #991b1b;
+      background-image:
+        linear-gradient(45deg, #7f1d1d 25%, transparent 25%),
+        linear-gradient(-45deg, #7f1d1d 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #7f1d1d 75%),
+        linear-gradient(-45deg, transparent 75%, #7f1d1d 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
+      border: 3px solid #0a0a0c;
+      box-shadow: inset 0 0 0 3px #fef2f2, 3px 3px 0px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Анімація тряски при великих штрафах */
+    @keyframes pixelShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 4px); }
+      40% { transform: translate(6px, -4px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+
+    .shake-effect {
+      animation: pixelShake 0.35s steps(2) 1;
+    }
+
+    /* Анімація викладання карти */
+    @keyframes cardDrop {
+      0% { transform: scale(1.25) translateY(-12px); opacity: 0.7; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .card-drop-anim {
+      animation: cardDrop 0.18s steps(3) forwards;
+    }
+
+    /* Смуга прокрутки в піксельному стилі */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+      border: 2px solid #000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border: 2px solid #000;
+    }
+
+    /* Пульсуючий індикатор активного гравця */
+    @keyframes activePulse {
+      0%, 100% { border-color: #fbbf24; }
+      50% { border-color: #22c55e; }
+    }
+    .active-turn-ring {
+      animation: activePulse 1s steps(2) infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between min-h-screen">
+
+  <!-- ВЕРХНЯ ПАНЕЛЬ НАВІГАЦІЇ -->
+  <header class="w-full bg-slate-950/90 border-b-4 border-black px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 bg-amber-400 border-2 border-black flex items-center justify-center text-black text-xs font-bold shadow-[2px_2px_0_#000]">
+        ♠
+      </div>
+      <div>
+        <h1 class="text-xs sm:text-sm text-amber-400 tracking-wider">101: PIXEL EDITION</h1>
+        <p class="text-[8px] sm:text-[9px] text-slate-400 mt-0.5">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span id="discordModeBadge" class="hidden bg-indigo-600 border-2 border-black text-white text-[8px] sm:text-[9px] px-2 py-1.5 shadow-[2px_2px_0_#000]">
+        DISCORD ACTIVITY
+      </span>
+      <button id="btnSoundToggle" onclick="toggleSound()" class="pixel-btn bg-slate-700 text-white text-[9px] sm:text-[10px] px-2.5 py-1.5">
+        ЗВУК: ВКЛ
+      </button>
+      <button id="btnRulesModalInGame" onclick="toggleRulesPreviewModal(true)" class="hidden pixel-btn bg-sky-600 text-white text-[9px] sm:text-[10px] px-2.5 py-1.5">
+        ПРАВИЛА
+      </button>
+      <button id="btnToMenu" onclick="confirmReturnToMenu()" class="hidden pixel-btn bg-rose-600 text-white text-[9px] sm:text-[10px] px-2.5 py-1.5">
+        МЕНЮ
+      </button>
+    </div>
+  </header>
+
+  <!-- ЕКРАН 1: КОНСТРУКТОР ПРАВИЛ ТА ГОЛОВНЕ МЕНЮ -->
+  <main id="screenMenu" class="flex-1 w-full max-w-5xl mx-auto p-3 sm:p-5 flex flex-col gap-4">
+    <!-- Вибір режиму гри (Соло / Онлайн / Локальний Hot-Seat) -->
+    <div class="pixel-box p-4 sm:p-5 flex flex-col gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-slate-700 pb-2">
+        <h2 class="text-xs sm:text-sm text-emerald-400">РЕЖИМ ГРИ ТА МУЛЬТИПЛЕЄР</h2>
+        <span id="onlineStatusBadge" class="text-[8px] sm:text-[9px] text-slate-400">МЕРЕЖА: ПІДКЛЮЧЕННЯ...</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- Режим 1: Проти ШІ -->
+        <button id="modeBtnSolo" onclick="selectGameMode('solo')" class="pixel-btn bg-amber-400 text-slate-950 p-3 text-left flex flex-col gap-1.5 ring-4 ring-white">
+          <span class="text-[10px] sm:text-xs font-bold">1. ПРОТИ БОТІВ</span>
+          <span class="text-[8px] text-slate-900 leading-normal">Одиночна гра проти 1–3 розумних ШІ</span>
+        </button>
+
+        <!-- Режим 2: Онлайн мультиплеєр -->
+        <button id="modeBtnOnline" onclick="selectGameMode('online')" class="pixel-btn bg-sky-600 text-white p-3 text-left flex flex-col gap-1.5">
+          <span class="text-[10px] sm:text-xs font-bold">2. ОНЛАЙН КІМНАТА</span>
+          <span class="text-[8px] text-sky-100 leading-normal">Гра з друзями по мережі за 4-значним кодом</span>
+        </button>
+
+        <!-- Режим 3: Локальний Hot-Seat -->
+        <button id="modeBtnHotseat" onclick="selectGameMode('hotseat')" class="pixel-btn bg-purple-600 text-white p-3 text-left flex flex-col gap-1.5">
+          <span class="text-[10px] sm:text-xs font-bold">3. НА ОДНОМУ ЕКРАНІ</span>
+          <span class="text-[8px] text-purple-100 leading-normal">Локальна гра (Hot-Seat) для 2–4 гравців</span>
+        </button>
+      </div>
+
+      <!-- Панель налаштування для ОНЛАЙН режиму -->
+      <div id="panelOnlineSetup" class="hidden bg-slate-900/90 border-2 border-sky-500 p-3 sm:p-4 flex flex-col gap-3">
+        <!-- Блок швидкого підключення для Discord Activity (якщо запущено в Discord) -->
+        <div id="discordQuickJoinBar" class="hidden bg-indigo-950/90 border-2 border-indigo-400 p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <div>
+            <div class="text-[9px] sm:text-[10px] text-indigo-300">DISCORD КАНАЛ / ДЗВІНОК ВИЯВЛЕНО!</div>
+            <div class="text-[8px] text-slate-300 mt-0.5">Миттєво приєднуйтесь до спільної кімнати цього голосового каналу</div>
+          </div>
+          <button onclick="joinOrCreateDiscordChannelRoom()" class="pixel-btn bg-indigo-500 text-white text-[9px] sm:text-[10px] px-3 py-2 whitespace-nowrap">
+            ► КІМНАТА КАНАЛУ
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block text-[9px] text-sky-300 mb-1.5">ВАШ НІКНЕЙМ:</label>
+            <input id="inpPlayerNick" type="text" maxlength="12" value="ГРАВЕЦЬ" placeholder="Введіть ім'я"
+              class="w-full bg-slate-950 border-2 border-slate-600 text-amber-300 px-2.5 py-2 text-[10px] uppercase focus:border-amber-400 outline-none" />
+          </div>
+          <div>
+            <button onclick="createOnlineRoom()" class="w-full pixel-btn bg-emerald-500 text-slate-950 text-[10px] py-2.5 px-3">
+              + СТВОРИТИ КІМНАТУ
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <input id="inpRoomCode" type="text" maxlength="4" placeholder="КОД (4 ЦИФРИ)"
+              class="w-full bg-slate-950 border-2 border-slate-600 text-white px-2.5 py-2 text-[10px] uppercase text-center focus:border-sky-400 outline-none" />
+            <button onclick="joinOnlineRoom()" class="pixel-btn bg-sky-500 text-slate-950 text-[10px] py-2.5 px-3 whitespace-nowrap">
+              УВІЙТИ
+            </button>
+          </div>
+        </div>
+        <p id="onlineErrorMsg" class="hidden text-[9px] text-rose-400"></p>
+      </div>
+
+      <!-- Панель налаштування для HOT-SEAT режиму -->
+      <div id="panelHotseatSetup" class="hidden bg-slate-900/90 border-2 border-purple-500 p-3 sm:p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[9px] sm:text-[10px] text-purple-300">КІЛЬКІСТЬ ЖИВИХ ГРАВЦІВ НА ПРИСТРОЇ:</span>
+          <select id="cfgHotseatHumans" onchange="renderHotseatNameInputs()" class="bg-slate-950 border-2 border-purple-400 text-amber-300 px-2.5 py-1.5 text-[10px]">
+            <option value="2" selected>2 Гравці</option>
+            <option value="3">3 Гравці</option>
+            <option value="4">4 Гравці</option>
+          </select>
+        </div>
+        <div id="hotseatNamesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <!-- Генерується JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Банер та пресети -->
+    <div class="pixel-box-gold p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-sm sm:text-lg text-amber-300 mb-2">КОНСТРУКТОР ПРАВИЛ</h2>
+        <p class="text-[9px] sm:text-[11px] text-stone-300 leading-relaxed">
+          Налаштуй ефекти карт під себе або обери готовий пресет. Усі зміни автоматично зберігаються.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 w-full md:w-auto">
+        <button onclick="applyPreset('classic')" class="pixel-btn bg-emerald-600 text-white text-[9px] sm:text-[10px] px-3 py-2.5 flex-1 md:flex-none">
+          КЛАСИЧНІ 101
+        </button>
+        <button onclick="applyPreset('hardcore')" class="pixel-btn bg-rose-600 text-white text-[9px] sm:text-[10px] px-3 py-2.5 flex-1 md:flex-none">
+          ХАРДКОР
+        </button>
+        <button onclick="applyPreset('chaos')" class="pixel-btn bg-purple-600 text-white text-[9px] sm:text-[10px] px-3 py-2.5 flex-1 md:flex-none">
+          БЕЗУМСТВО
+        </button>
+      </div>
+    </div>
+
+    <!-- Сітка налаштувань правил -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+      <!-- Блок 1: Загальні налаштування матчу -->
+      <div class="pixel-box p-4 flex flex-col gap-3">
+        <h3 class="text-xs text-sky-400 border-b-2 border-slate-700 pb-2">1. ПАРАМЕТРИ МАТЧУ</h3>
+
+        <div id="rowSoloBotCount" class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Кількість ботів (ШІ):</label>
+          <select id="cfgBotCount" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="0">0 Ботів</option>
+            <option value="1">1 Бот</option>
+            <option value="2" selected>2 Боти</option>
+            <option value="3">3 Боти</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Карт на початку раунду:</label>
+          <select id="cfgInitialCards" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="4" selected>4 карти</option>
+            <option value="5">5 карт</option>
+            <option value="6">6 карт</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Ліміт програшу:</label>
+          <select id="cfgScoreLimit" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="50">50 очок</option>
+            <option value="101" selected>101 очко</option>
+            <option value="150">150 очок</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Рівно 101 (ліміт) = 0 очок:</label>
+          <select id="cfgExactReset" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-emerald-400 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Так (скидання на 0)</option>
+            <option value="false">Ні</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Скидання однакових за номіналом:</label>
+          <select id="cfgMultiPlay" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-emerald-400 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Так (можна декілька)</option>
+            <option value="false">Ні (по 1 карті)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Блок 2: Шістка, Сімка та Вісімка -->
+      <div class="pixel-box p-4 flex flex-col gap-3">
+        <h3 class="text-xs text-amber-400 border-b-2 border-slate-700 pb-2">2. КАРТИ 6, 7 ТА 8</h3>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Шістка (6):</label>
+          <select id="cfgSixRule" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="cover" selected>Обов'язково накривати</option>
+            <option value="none">Звичайна карта</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Сімка (7) — добір карт:</label>
+          <select id="cfgSevenDraw" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="1">+1 карта</option>
+            <option value="2" selected>+2 карти</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Сімка (7) — після взяття:</label>
+          <select id="cfgSevenSkip" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Пропускає хід</option>
+            <option value="false">Робить свій хід</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Вісімка (8) — добір карт:</label>
+          <select id="cfgEightDraw" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="0">0 (звичайна / перевід)</option>
+            <option value="1" selected>+1 карта</option>
+            <option value="2">+2 карти</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Вісімка (8) — після взяття:</label>
+          <select id="cfgEightSkip" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Пропускає хід</option>
+            <option value="false">Робить свій хід</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Накопичення штрафів (7 і 8):</label>
+          <select id="cfgStackDraw" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-emerald-400 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Так (можна переводити)</option>
+            <option value="false">Ні (штраф не переводиться)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Блок 3: Карти замовлення, Пікова загроза та Туз -->
+      <div class="pixel-box p-4 flex flex-col gap-3">
+        <h3 class="text-xs text-rose-400 border-b-2 border-slate-700 pb-2">3. СТАРШІ КАРТИ ТА ЗАГРОЗИ</h3>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Замовлення масті (на будь-яку):</label>
+          <select id="cfgWildRank" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="J">Валет (В)</option>
+            <option value="Q" selected>Дама (Д)</option>
+            <option value="K">Король (К)</option>
+            <option value="NONE">Вимкнено</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Пікова загроза (♠):</label>
+          <select id="cfgSpadeThreat" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-rose-400 px-2 py-1.5 text-[10px]">
+            <option value="Q">Пікова Дама (♠Д)</option>
+            <option value="K" selected>Піковий Король (♠К)</option>
+            <option value="NONE">Вимкнено</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Штраф Пікової загрози:</label>
+          <select id="cfgSpadeDraw" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-rose-400 px-2 py-1.5 text-[10px]">
+            <option value="4" selected>+4 карти</option>
+            <option value="5">+5 карт</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Пікова загроза — пропуск ходу:</label>
+          <select id="cfgSpadeSkip" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Так (бере і пропускає)</option>
+            <option value="false">Ні (бере і ходить)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Туз (A):</label>
+          <select id="cfgAceSkip" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Пропуск ходу</option>
+            <option value="false">Звичайна карта</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Блок 4: Підрахунок очок та бонуси -->
+      <div class="pixel-box p-4 flex flex-col gap-3">
+        <h3 class="text-xs text-purple-400 border-b-2 border-slate-700 pb-2">4. ПІДРАХУНОК ОЧОК</h3>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Фініш на карту замовлення:</label>
+          <select id="cfgWildFinishBonus" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-emerald-400 px-2 py-1.5 text-[10px]">
+            <option value="20" selected>-20 очок (за 1 карту)</option>
+            <option value="40">-40 очок (за 1 карту)</option>
+            <option value="0">0 (не віднімається)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Множити бонус за комбо:</label>
+          <select id="cfgWildBonusPerCard" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="true" selected>Так (-20/-40 × N карт)</option>
+            <option value="false">Ні (фіксовано за хід)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <label class="text-slate-200">Очки за 6, 7, 8 на руках:</label>
+          <select id="cfgLowCardsPoints" onchange="saveRulesFromUI()" class="bg-slate-900 border-2 border-slate-600 text-amber-300 px-2 py-1.5 text-[10px]">
+            <option value="face" selected>За номіналом (6, 7, 8)</option>
+            <option value="zero">0 очок</option>
+          </select>
+        </div>
+
+        <div class="bg-slate-900/90 border-2 border-slate-700 p-2.5 text-[9px] text-slate-300 leading-relaxed mt-1">
+          <div class="text-amber-400 mb-1">БОНУС ЗА ФІНІШ СПЕЦКАРТАМИ:</div>
+          • Якщо в кінці покласти 2 карти замовлення поспіль — відніметься <b>-40</b> (або <b>-80</b>) очок!
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Кнопка старту для Соло / Hot-Seat -->
+    <div id="startSoloHotseatWrap" class="flex justify-center pt-2 pb-6">
+      <button onclick="startLocalOrSoloMatch()" class="pixel-btn bg-amber-400 text-slate-950 text-xs sm:text-base px-8 py-4 tracking-wider">
+        ► ПОЧАТИ ГРУ ◄
+      </button>
+    </div>
+  </main>
+
+  <!-- ЕКРАН 1.5: ОНЛАЙН ЛОБІ ОЧІКУВАННЯ КІМНАТИ -->
+  <section id="screenOnlineLobby" class="hidden flex-1 w-full max-w-3xl mx-auto p-3 sm:p-5 flex flex-col gap-4 justify-center">
+    <div class="pixel-box-gold p-5 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-700 pb-3">
+        <div>
+          <h2 class="text-sm sm:text-base text-amber-300">ОНЛАЙН КІМНАТА</h2>
+          <p class="text-[9px] text-stone-300 mt-1">Поділіться кодом кімнати з друзями (до 4 гравців)</p>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-950 border-2 border-amber-400 px-3 py-2">
+          <span class="text-[9px] text-slate-400">КОД:</span>
+          <span id="lobbyRoomCodeDisplay" class="text-base sm:text-lg text-amber-300 tracking-widest">----</span>
+          <button onclick="copyRoomCode()" class="pixel-btn bg-slate-700 text-white text-[8px] px-2 py-1 ml-1">КОПІЯ</button>
+        </div>
+      </div>
+
+      <!-- Список учасників лобі -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[10px] text-sky-300">УЧАСНИКИ В КІМНАТІ (<span id="lobbyPlayersCount">1</span>/4):</div>
+        <div id="lobbyPlayersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Рендериться JS -->
+        </div>
+      </div>
+
+      <!-- Керування ботами в лобі (тільки для хоста) -->
+      <div id="lobbyHostControls" class="hidden bg-slate-900/90 border-2 border-slate-700 p-3 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[9px] text-slate-300">Додати або прибрати ШІ-бота:</span>
+        <div class="flex gap-2">
+          <button onclick="lobbyAddBot()" class="pixel-btn bg-sky-600 text-white text-[9px] px-3 py-2">+ ДОДАТИ БОТА</button>
+          <button onclick="lobbyRemoveBot()" class="pixel-btn bg-slate-700 text-white text-[9px] px-3 py-2">- ПРИБРАТИ БОТА</button>
+        </div>
+      </div>
+
+      <!-- Кнопки старту або виходу -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <button onclick="leaveOnlineRoom()" class="pixel-btn bg-rose-700 text-white text-[10px] px-4 py-3">
+          ◄ ПОКИНУТИ КІМНАТУ
+        </button>
+        <button id="btnLobbyStartMatch" onclick="hostStartOnlineMatch()" class="hidden pixel-btn bg-emerald-500 text-slate-950 text-xs px-6 py-3">
+          ► РОЗПОЧАТИ МАТЧ ◄
+        </button>
+        <div id="lobbyWaitingText" class="text-[9px] text-amber-300 animate-pulse">
+          Очікування запуску гри хостом...
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ЕКРАН 2: ІГРОВИЙ СТІЛ -->
+  <section id="screenGame" class="hidden flex-1 w-full max-w-6xl mx-auto p-2 sm:p-4 flex flex-col justify-between gap-2">
+
+    <!-- Зона суперників (зверху) -->
+    <div id="botsArea" class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+      <!-- Рендериться динамічно через JS -->
+    </div>
+
+    <!-- Центральний стіл: Колода, Скидання, Індикатори та Лог -->
+    <div class="flex-1 flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-5 my-1">
+
+      <!-- Панель статусу та підказок -->
+      <div class="pixel-box p-3 w-full lg:w-72 flex flex-col gap-2">
+        <div class="flex items-center justify-between text-[9px] text-slate-400 border-b-2 border-slate-700 pb-1.5">
+          <span>РАУНД #<span id="lblRoundNum">1</span></span>
+          <span>ЛІМІТ: <span id="lblScoreLimit">101</span></span>
+        </div>
+
+        <div id="turnBanner" class="text-[10px] sm:text-xs text-amber-300 leading-snug min-h-[28px]">
+          Ваш хід! Оберіть карту.
+        </div>
+
+        <div id="penaltyBanner" class="hidden bg-rose-950 border-2 border-rose-500 px-2.5 py-1.5 text-[9px] sm:text-[10px] text-rose-300">
+          ШТРАФ: +0 КАРТ!
+        </div>
+
+        <div id="coverSixBanner" class="hidden bg-amber-950 border-2 border-amber-400 px-2.5 py-1.5 text-[9px] text-amber-300">
+          ОБОВ'ЯЗКОВО НАКРИТИ 6!
+        </div>
+      </div>
+
+      <!-- Колода та Стос скидання -->
+      <div class="flex items-center justify-center gap-5 sm:gap-8 py-2">
+        <!-- Колода добору -->
+        <div class="flex flex-col items-center gap-1.5">
+          <div id="deckPile" onclick="handlePlayerDrawClick()" class="playing-card card-back cursor-pointer hover:scale-105 transition-transform flex items-center justify-center">
+            <span id="lblDeckCount" class="bg-black/80 text-amber-300 text-[10px] px-2 py-1 border border-amber-400">
+              36
+            </span>
+          </div>
+          <span class="text-[8px] sm:text-[9px] text-slate-300">КОЛОДА</span>
+        </div>
+
+        <!-- Стос скидання (Відбій) -->
+        <div class="flex flex-col items-center gap-1.5 relative">
+          <div id="discardPile" class="playing-card flex items-center justify-center">
+            <!-- Верхня карта стосу -->
+          </div>
+          <span class="text-[8px] sm:text-[9px] text-slate-300">ВІДБІЙ</span>
+
+          <!-- Індикатор замовленої масті -->
+          <div id="orderedSuitBadge" class="hidden absolute -top-3 -right-4 bg-slate-950 border-2 border-amber-400 px-2 py-1 text-[10px] shadow-[2px_2px_0_#000]">
+            МАСТЬ: <span id="orderedSuitSymbol" class="text-sm">♠</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Лог останніх дій + швидкий онлайн-чат/емоції -->
+      <div class="pixel-box p-3 w-full lg:w-80 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between border-b-2 border-slate-700 pb-1">
+          <span class="text-[9px] text-amber-400">ЖУРНАЛ ТА ЕМОЦІЇ</span>
+          <span id="inGameRoomBadge" class="hidden text-[8px] text-sky-400">КІМНАТА: ----</span>
+        </div>
+        <div id="gameLogList" class="flex flex-col gap-1 text-[8px] sm:text-[9px] text-slate-300 leading-relaxed max-h-24 overflow-y-auto">
+          <div>• Партія розпочалась!</div>
+        </div>
+        <!-- Панель швидких емоцій для мультиплеєру -->
+        <div id="quickEmotesBar" class="hidden flex items-center justify-between gap-1 pt-1 border-t border-slate-800">
+          <button onclick="sendQuickEmote('ПРИВІТ!')" class="pixel-btn bg-slate-800 text-amber-300 text-[8px] px-1.5 py-1 flex-1">ПРИВІТ</button>
+          <button onclick="sendQuickEmote('НУ ДАВАЙ!')" class="pixel-btn bg-slate-800 text-sky-300 text-[8px] px-1.5 py-1 flex-1">ДАВАЙ!</button>
+          <button onclick="sendQuickEmote('ОЙ-ОЙ!')" class="pixel-btn bg-slate-800 text-rose-400 text-[8px] px-1.5 py-1 flex-1">ОЙ-ОЙ</button>
+          <button onclick="sendQuickEmote('ГГ!')" class="pixel-btn bg-slate-800 text-emerald-400 text-[8px] px-1.5 py-1 flex-1">ГГ!</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Зона гравця (знизу) -->
+    <div id="playerZone" class="pixel-box p-3 sm:p-4 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div id="playerAvatar" class="w-8 h-8 bg-emerald-500 border-2 border-black flex items-center justify-center text-black text-xs font-bold">
+            ВИ
+          </div>
+          <div>
+            <div class="text-[10px] sm:text-xs text-white flex items-center gap-2">
+              <span id="lblLocalPlayerName">ГРАВЕЦЬ</span>
+              <span id="playerActiveTag" class="bg-amber-400 text-black px-1.5 py-0.5 text-[8px]">ВАШ ХІД</span>
+            </div>
+            <div class="text-[9px] text-amber-300 mt-0.5">
+              РАХУНОК: <span id="lblPlayerScore">0</span> / <span id="lblPlayerLimit">101</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Кнопки дій гравця -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPlaySelected" onclick="handlePlaySelectedCards()" class="hidden pixel-btn bg-emerald-500 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
+            ПОКЛАСТИ (<span id="lblSelectedCount">0</span>)
+          </button>
+          <button id="btnDrawCard" onclick="handlePlayerDrawClick()" class="pixel-btn bg-sky-500 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
+            ВЗЯТИ КАРТУ
+          </button>
+          <button id="btnPassTurn" onclick="handlePlayerPassClick()" class="hidden pixel-btn bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
+            ПАС
+          </button>
+        </div>
+      </div>
+
+      <!-- Карти в руці гравця -->
+      <div id="playerHand" class="flex items-center justify-start sm:justify-center gap-2 sm:gap-3 overflow-x-auto pt-4 pb-2 px-1 min-h-[126px] sm:min-h-[146px]">
+        <!-- Рендериться JS -->
+      </div>
+    </div>
+
+  </section>
+
+  <!-- МОДАЛЬНЕ ВІКНО ВИБОРУ МАСТІ (ДЛЯ СПЕЦКАРТИ ЗАМОВЛЕННЯ) -->
+  <div id="suitPickerModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="pixel-box-gold p-5 max-w-sm w-full text-center flex flex-col gap-4">
+      <h3 class="text-xs sm:text-sm text-amber-300">ЗАМОВТЕ НОВУ МАСТЬ</h3>
+      <p class="text-[9px] text-stone-300 leading-relaxed">Оберіть масть, якою має ходити наступний гравець:</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="confirmSuitChoice('S')" class="pixel-btn bg-slate-100 text-slate-950 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♠</span>
+          <span>ПІКА</span>
+        </button>
+        <button onclick="confirmSuitChoice('C')" class="pixel-btn bg-slate-100 text-slate-950 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♣</span>
+          <span>ТРЕФА</span>
+        </button>
+        <button onclick="confirmSuitChoice('H')" class="pixel-btn bg-slate-100 text-rose-600 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♥</span>
+          <span>ЧИРВА</span>
+        </button>
+        <button onclick="confirmSuitChoice('D')" class="pixel-btn bg-slate-100 text-rose-600 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♦</span>
+          <span>БУБНА</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО РЕЗУЛЬТАТІВ РАУНДУ / МАТЧУ -->
+  <div id="roundResultModal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+    <div class="pixel-box p-5 sm:p-6 max-w-lg w-full flex flex-col gap-4">
+      <h3 id="resultModalTitle" class="text-sm sm:text-base text-amber-400 text-center">РАУНД ЗАВЕРШЕНО!</h3>
+      <p id="resultModalSubtitle" class="text-[9px] sm:text-[10px] text-slate-300 text-center leading-relaxed"></p>
+
+      <div class="bg-slate-950 border-2 border-slate-700 p-3 overflow-x-auto">
+        <table class="w-full text-left text-[9px] sm:text-[10px]">
+          <thead>
+            <tr class="text-slate-400 border-b-2 border-slate-800">
+              <th class="pb-2">ГРАВЕЦЬ</th>
+              <th class="pb-2">КАРТИ</th>
+              <th class="pb-2">+ОЧКИ</th>
+              <th class="pb-2">ВСЬОГО</th>
+            </tr>
+          </thead>
+          <tbody id="resultTableBody" class="divide-y divide-slate-800">
+            <!-- Заповнюється JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3 pt-1">
+        <button id="btnNextRound" onclick="startNextRound()" class="pixel-btn bg-emerald-500 text-slate-950 text-[10px] sm:text-xs px-5 py-3">
+          НАСТУПНИЙ РАУНД ►
+        </button>
+        <button id="btnRestartMatch" onclick="startLocalOrSoloMatch()" class="hidden pixel-btn bg-amber-400 text-slate-950 text-[10px] sm:text-xs px-5 py-3">
+          НОВА ГРА
+        </button>
+        <button onclick="returnToMenuDirect()" class="pixel-btn bg-slate-600 text-white text-[10px] sm:text-xs px-4 py-3">
+          В МЕНЮ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕГЛЯДУ АКТИВНИХ ПРАВИЛ ПІД ЧАС ГРИ -->
+  <div id="activeRulesModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="pixel-box p-5 max-w-md w-full flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b-2 border-slate-700 pb-2">
+        <h3 class="text-xs text-sky-400">АКТИВНІ ПРАВИЛА ПАРТІЇ</h3>
+        <button onclick="toggleRulesPreviewModal(false)" class="pixel-btn bg-rose-600 text-white text-[9px] px-2 py-1">X</button>
+      </div>
+      <div id="activeRulesSummary" class="text-[9px] text-slate-200 leading-loose flex flex-col gap-1.5 max-h-80 overflow-y-auto">
+        <!-- Заповнюється JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕДАЧІ ПРИСТРОЮ (ДЛЯ ЛОКАЛЬНОЇ ГРИ HOT-SEAT) -->
+  <div id="hotseatPassModal" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4">
+    <div class="pixel-box-gold p-6 max-w-md w-full text-center flex flex-col gap-4">
+      <div class="text-xs text-amber-400">ПЕРЕДАЙТЕ ПРИСТРІЙ</div>
+      <div id="hotseatNextPlayerName" class="text-base sm:text-lg text-emerald-400 py-2">ГРАВЕЦЬ 2</div>
+      <p class="text-[9px] text-stone-300 leading-relaxed">
+        Щоб суперники не підглядали ваші карти, натисніть кнопку нижче, коли будете готові зробити хід.
+      </p>
+      <button onclick="confirmHotseatReady()" class="pixel-btn bg-emerald-500 text-slate-950 text-xs py-3.5 px-6">
+        Я ГОТОВИЙ — ПОКАЗАТИ КАРТИ
+      </button>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ПІДТВЕРДЖЕННЯ ВИХОДУ В МЕНЮ (ЗАМІСТЬ confirm()) -->
+  <div id="confirmExitModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="pixel-box p-5 max-w-sm w-full text-center flex flex-col gap-4">
+      <h3 class="text-xs text-rose-400">ВИЙТИ В МЕНЮ?</h3>
+      <p class="text-[9px] text-slate-300 leading-relaxed">Поточний прогрес партії буде втрачено.</p>
+      <div class="flex justify-center gap-3">
+        <button onclick="returnToMenuDirect()" class="pixel-btn bg-rose-600 text-white text-[10px] px-4 py-2.5">
+          ТАК, ВИЙТИ
+        </button>
+        <button onclick="closeConfirmExit()" class="pixel-btn bg-slate-600 text-white text-[10px] px-4 py-2.5">
+          СКАСУВАТИ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { DiscordSDK } from "https://esm.sh/@discord/embedded-app-sdk@1.8.0";
+
+    /**
+     * ============================================================================
+     * 0. ІНІЦІАЛІЗАЦІЯ DISCORD EMBEDDED APP SDK ТА FIREBASE
+     * ============================================================================
+     */
+    // Вставте сюди ваш CLIENT_ID з Discord Developer Portal при деплої:
+    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || 1580247294798856337;
+    let discordSdk = null;
+    let isDiscordActivity = false;
+    let discordChannelRoomCode = null;
+
+    async function initDiscordSDK() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const hasFrameId = params.has('frame_id');
+        if (!hasFrameId) return;
+
+        discordSdk = new DiscordSDK(DISCORD_CLIENT_ID);
+        await discordSdk.ready();
+
+        isDiscordActivity = true;
+        document.getElementById('discordModeBadge').classList.remove('hidden');
+        document.getElementById('discordQuickJoinBar').classList.remove('hidden');
+
+        // Формуємо стабільний 4-значний код кімнати з instanceId поточного голосового/текстового каналу Discord
+        if (discordSdk.instanceId) {
+          let hash = 0;
+          for (let i = 0; i < discordSdk.instanceId.length; i++) {
+            hash = ((hash << 5) - hash) + discordSdk.instanceId.charCodeAt(i);
+            hash |= 0;
+          }
+          discordChannelRoomCode = String(1000 + (Math.abs(hash) % 9000));
+        }
+
+        // Автоматично перемикаємо на вкладку Онлайн-кімнати в меню
+        selectGameMode('online');
+      } catch (err) {
+        console.warn('Discord SDK не активовано (запуск у звичайному браузері):', err);
+      }
+    }
+
+    async function joinOrCreateDiscordChannelRoom() {
+      if (!db || !currentUser) {
+        showOnlineError('Онлайн-сервіс ще підключається. Зачекайте секунду.');
+        return;
+      }
+      const code = discordChannelRoomCode || generateRoomCode();
+      const nick = (document.getElementById('inpPlayerNick').value || 'DISCORD').trim().toUpperCase().slice(0, 12);
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          saveRulesFromUI();
+          await setDoc(roomRef, {
+            code,
+            status: 'lobby',
+            hostUid: currentUser.uid,
+            rules: { ...rules },
+            lobbyPlayers: [
+              { uid: currentUser.uid, name: nick, isBot: false, avatarColor: PLAYER_COLORS[0] }
+            ],
+            gameState: null,
+            updatedAt: Date.now()
+          });
+          onlineRoomCode = code;
+          isRoomHost = true;
+          SoundFX.init();
+          SoundFX.suitOrder();
+          subscribeToOnlineRoom(code);
+        } else {
+          document.getElementById('inpRoomCode').value = code;
+          await joinOnlineRoom();
+        }
+      } catch (e) {
+        showOnlineError('Помилка підключення до кімнати Discord-каналу.');
+      }
+    }
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-101-game';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+
+    async function initFirebase() {
+      const statusEl = document.getElementById('onlineStatusBadge');
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          statusEl.textContent = 'МЕРЕЖА: ОФЛАЙН-РЕЖИМ';
+          statusEl.className = 'text-[8px] sm:text-[9px] text-amber-400';
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            statusEl.textContent = 'МЕРЕЖА: ОНЛАЙН ГОТОВИЙ';
+            statusEl.className = 'text-[8px] sm:text-[9px] text-emerald-400';
+          }
+        });
+      } catch (err) {
+        statusEl.textContent = 'МЕРЕЖА: ПОМИЛКА ПІДКЛЮЧЕННЯ';
+        statusEl.className = 'text-[8px] sm:text-[9px] text-rose-400';
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 1. ЗВУКОВИЙ РУШІЙ (8-BIT WEB AUDIO API)
+     * ============================================================================
+     */
+    const SoundFX = {
+      enabled: true,
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+      },
+      playTone(freq, type = 'square', duration = 0.08, vol = 0.08, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      cardPlay() {
+        this.playTone(320, 'square', 0.06, 0.07, 0);
+        this.playTone(480, 'square', 0.07, 0.07, 0.04);
+      },
+      cardDraw() {
+        this.playTone(240, 'triangle', 0.07, 0.08, 0);
+        this.playTone(190, 'triangle', 0.06, 0.06, 0.04);
+      },
+      penalty() {
+        this.playTone(160, 'sawtooth', 0.14, 0.1, 0);
+        this.playTone(110, 'sawtooth', 0.18, 0.1, 0.1);
+      },
+      suitOrder() {
+        this.playTone(440, 'square', 0.07, 0.07, 0);
+        this.playTone(554, 'square', 0.07, 0.07, 0.06);
+        this.playTone(659, 'square', 0.11, 0.07, 0.12);
+      },
+      win() {
+        [523, 659, 784, 1046].forEach((f, idx) => {
+          this.playTone(f, 'square', 0.12, 0.09, idx * 0.09);
+        });
+      }
+    };
+
+    function toggleSound() {
+      SoundFX.enabled = !SoundFX.enabled;
+      const btn = document.getElementById('btnSoundToggle');
+      btn.textContent = SoundFX.enabled ? 'ЗВУК: ВКЛ' : 'ЗВУК: ВИКЛ';
+      if (SoundFX.enabled) SoundFX.cardPlay();
+    }
+
+    /**
+     * ============================================================================
+     * 2. КОНФІГУРАЦІЯ ПРАВИЛ ТА ПРЕСЕТИ
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'pixel_101_rules_v2';
+
+    const DEFAULT_RULES = {
+      botCount: 2,
+      initialCards: 4,
+      scoreLimit: 101,
+      exactReset: true,
+      multiPlay: true,
+      sixRule: 'cover',       // 'cover' | 'none'
+      sevenDraw: 2,           // 1 | 2
+      sevenSkip: true,
+      eightDraw: 1,           // 0 | 1 | 2
+      eightSkip: true,
+      stackDraw: true,        // Перевід 7 та 8
+      wildRank: 'Q',          // 'J' | 'Q' | 'K' | 'NONE'
+      spadeThreat: 'K',       // 'Q' | 'K' | 'NONE'
+      spadeDraw: 4,           // 4 | 5
+      spadeSkip: true,
+      aceSkip: true,
+      wildFinishBonus: 20,    // 0 | 20 | 40
+      wildBonusPerCard: true, // Множити -20/-40 на кількість викладених карт замовлення
+      lowCardsPoints: 'face'  // 'face' | 'zero'
+    };
+
+    let rules = { ...DEFAULT_RULES };
+
+    function loadRulesToUI() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          rules = { ...DEFAULT_RULES, ...JSON.parse(saved) };
+        }
+      } catch (e) {}
+
+      document.getElementById('cfgBotCount').value = String(rules.botCount);
+      document.getElementById('cfgInitialCards').value = String(rules.initialCards);
+      document.getElementById('cfgScoreLimit').value = String(rules.scoreLimit);
+      document.getElementById('cfgExactReset').value = String(rules.exactReset);
+      document.getElementById('cfgMultiPlay').value = String(rules.multiPlay);
+      document.getElementById('cfgSixRule').value = rules.sixRule;
+      document.getElementById('cfgSevenDraw').value = String(rules.sevenDraw);
+      document.getElementById('cfgSevenSkip').value = String(rules.sevenSkip);
+      document.getElementById('cfgEightDraw').value = String(rules.eightDraw);
+      document.getElementById('cfgEightSkip').value = String(rules.eightSkip);
+      document.getElementById('cfgStackDraw').value = String(rules.stackDraw);
+      document.getElementById('cfgWildRank').value = rules.wildRank;
+      document.getElementById('cfgSpadeThreat').value = rules.spadeThreat;
+      document.getElementById('cfgSpadeDraw').value = String(rules.spadeDraw);
+      document.getElementById('cfgSpadeSkip').value = String(rules.spadeSkip);
+      document.getElementById('cfgAceSkip').value = String(rules.aceSkip);
+      document.getElementById('cfgWildFinishBonus').value = String(rules.wildFinishBonus);
+      document.getElementById('cfgWildBonusPerCard').value = String(rules.wildBonusPerCard);
+      document.getElementById('cfgLowCardsPoints').value = rules.lowCardsPoints;
+    }
+
+    function saveRulesFromUI() {
+      rules = {
+        botCount: parseInt(document.getElementById('cfgBotCount').value, 10),
+        initialCards: parseInt(document.getElementById('cfgInitialCards').value, 10),
+        scoreLimit: parseInt(document.getElementById('cfgScoreLimit').value, 10),
+        exactReset: document.getElementById('cfgExactReset').value === 'true',
+        multiPlay: document.getElementById('cfgMultiPlay').value === 'true',
+        sixRule: document.getElementById('cfgSixRule').value,
+        sevenDraw: parseInt(document.getElementById('cfgSevenDraw').value, 10),
+        sevenSkip: document.getElementById('cfgSevenSkip').value === 'true',
+        eightDraw: parseInt(document.getElementById('cfgEightDraw').value, 10),
+        eightSkip: document.getElementById('cfgEightSkip').value === 'true',
+        stackDraw: document.getElementById('cfgStackDraw').value === 'true',
+        wildRank: document.getElementById('cfgWildRank').value,
+        spadeThreat: document.getElementById('cfgSpadeThreat').value,
+        spadeDraw: parseInt(document.getElementById('cfgSpadeDraw').value, 10),
+        spadeSkip: document.getElementById('cfgSpadeSkip').value === 'true',
+        aceSkip: document.getElementById('cfgAceSkip').value === 'true',
+        wildFinishBonus: parseInt(document.getElementById('cfgWildFinishBonus').value, 10),
+        wildBonusPerCard: document.getElementById('cfgWildBonusPerCard').value === 'true',
+        lowCardsPoints: document.getElementById('cfgLowCardsPoints').value
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+      } catch (e) {}
+      SoundFX.cardPlay();
+    }
+
+    function applyPreset(type) {
+      if (type === 'classic') {
+        rules = { ...DEFAULT_RULES };
+      } else if (type === 'hardcore') {
+        rules = {
+          ...DEFAULT_RULES,
+          sixRule: 'cover',
+          sevenDraw: 2,
+          sevenSkip: true,
+          eightDraw: 2,
+          eightSkip: true,
+          stackDraw: true,
+          wildRank: 'J',
+          spadeThreat: 'Q',
+          spadeDraw: 5,
+          spadeSkip: true,
+          aceSkip: true,
+          wildFinishBonus: 40,
+          wildBonusPerCard: true
+        };
+      } else if (type === 'chaos') {
+        rules = {
+          ...DEFAULT_RULES,
+          initialCards: 5,
+          sixRule: 'cover',
+          sevenDraw: 2,
+          sevenSkip: false,
+          eightDraw: 2,
+          eightSkip: false,
+          stackDraw: true,
+          wildRank: 'K',
+          spadeThreat: 'Q',
+          spadeDraw: 5,
+          spadeSkip: true,
+          aceSkip: true,
+          wildFinishBonus: 40,
+          wildBonusPerCard: true,
+          multiPlay: true
+        };
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+      } catch (e) {}
+      loadRulesToUI();
+      SoundFX.suitOrder();
+    }
+
+    /**
+     * ============================================================================
+     * 3. КОЛОДА (36 КАРТ) ТА ПІКСЕЛЬНИЙ РЕНДЕРИНГ КАРТ
+     * ============================================================================
+     */
+    const SUITS = {
+      S: { symbol: '♠', name: 'Піка', color: '#0f172a' },
+      C: { symbol: '♣', name: 'Трефа', color: '#0f172a' },
+      H: { symbol: '♥', name: 'Чирва', color: '#dc2626' },
+      D: { symbol: '♦', name: 'Бубна', color: '#dc2626' }
+    };
+
+    const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    const RANK_LABELS = {
+      '6': '6', '7': '7', '8': '8', '9': '9', '10': '10',
+      'J': 'В', 'Q': 'Д', 'K': 'К', 'A': 'Т'
+    };
+
+    function getCardPoints(card) {
+      if (['6', '7', '8'].includes(card.rank)) {
+        return rules.lowCardsPoints === 'zero' ? 0 : parseInt(card.rank, 10);
+      }
+      if (card.rank === '9') return 9;
+      if (card.rank === '10') return 10;
+      if (card.rank === 'J') return 2;
+      if (card.rank === 'Q') return 3;
+      if (card.rank === 'K') return 4;
+      if (card.rank === 'A') return 11;
+      return 0;
+    }
+
+    function getCardBadgeTag(card) {
+      if (card.suit === 'S' && card.rank === rules.spadeThreat) {
+        return `+${rules.spadeDraw}♠`;
+      }
+      if (card.rank === rules.wildRank) {
+        return 'МАСТЬ';
+      }
+      if (card.rank === '6' && rules.sixRule === 'cover') return 'КРИЙ';
+      if (card.rank === '7' && rules.sevenDraw > 0) return `+${rules.sevenDraw}`;
+      if (card.rank === '8' && rules.eightDraw > 0) return `+${rules.eightDraw}`;
+      if (card.rank === 'A' && rules.aceSkip) return 'СТОП';
+      return '';
+    }
+
+    function renderCardHTML(card, options = {}) {
+      const { playable = false, selected = false, disabled = false, onclick = '' } = options;
+      const suitInfo = SUITS[card.suit];
+      const rankText = RANK_LABELS[card.rank];
+      const badge = getCardBadgeTag(card);
+
+      const classes = [
+        'playing-card',
+        playable ? 'playable' : '',
+        selected ? 'selected' : '',
+        disabled ? 'disabled-card' : ''
+      ].filter(Boolean).join(' ');
+
+      const badgeHTML = badge
+        ? `<div class="absolute bottom-1 left-1/2 -translate-x-1/2 bg-slate-900 text-amber-300 text-[7px] px-1 py-0.5 leading-none border border-black whitespace-nowrap">${badge}</div>`
+        : '';
+
+      return `
+        <div class="${classes}" ${onclick ? `onclick="${onclick}"` : ''} style="color: ${suitInfo.color}">
+          <div class="absolute top-1 left-1.5 flex flex-col items-center leading-none">
+            <span class="text-[10px] sm:text-xs font-bold">${rankText}</span>
+            <span class="text-xs sm:text-sm mt-0.5">${suitInfo.symbol}</span>
+          </div>
+          <div class="w-full h-full flex items-center justify-center text-2xl sm:text-3xl opacity-90">
+            ${suitInfo.symbol}
+          </div>
+          <div class="absolute bottom-1 right-1.5 rotate-180 flex flex-col items-center leading-none opacity-65">
+            <span class="text-[8px] font-bold">${rankText}</span>
+          </div>
+          ${badgeHTML}
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 4. РЕЖИМИ ГРИ, ОНЛАЙН-КІМНАТИ ТА СТАН МАТЧУ
+     * ============================================================================
+     */
+    const BOT_NAMES = ['БОТ-КІБЕР', 'БОТ-МАГ', 'БОТ-ЛИЦАР'];
+    const PLAYER_COLORS = ['bg-emerald-500', 'bg-sky-500', 'bg-purple-500', 'bg-amber-500'];
+
+    let gameMode = 'solo'; // 'solo' | 'online' | 'hotseat'
+    let onlineRoomCode = null;
+    let onlineUnsubscribe = null;
+    let isRoomHost = false;
+    let myOnlinePlayerIndex = 0;
+    let hotseatScreenLocked = false;
+
+    let state = {
+      roundNumber: 1,
+      players: [],        // { id, uid, name, isBot, hand: [], totalScore: 0, avatarColor }
+      deck: [],
+      discard: [],
+      logs: [],           // Останні 8 записів логу для синхронізації по мережі
+      currentTurn: 0,
+      orderedSuit: null,
+      pendingDraw: 0,
+      pendingSkipAfterDraw: false,
+      pendingDrawType: null,
+      mustCoverSix: false,
+      hasDrawnThisTurn: false,
+      selectedCardIds: [],
+      pendingWildPlayerIndex: null,
+      isRoundOver: false,
+      roundSummaryRows: [],
+      roundSummaryTitle: '',
+      roundSummarySubtitle: '',
+      matchOver: false,
+      botTimer: null
+    };
+
+    function selectGameMode(mode) {
+      gameMode = mode;
+      SoundFX.cardPlay();
+
+      const btnSolo = document.getElementById('modeBtnSolo');
+      const btnOnline = document.getElementById('modeBtnOnline');
+      const btnHotseat = document.getElementById('modeBtnHotseat');
+
+      [btnSolo, btnOnline, btnHotseat].forEach(b => b.classList.remove('ring-4', 'ring-white'));
+
+      document.getElementById('panelOnlineSetup').classList.add('hidden');
+      document.getElementById('panelHotseatSetup').classList.add('hidden');
+      document.getElementById('startSoloHotseatWrap').classList.remove('hidden');
+      document.getElementById('rowSoloBotCount').classList.remove('hidden');
+
+      if (mode === 'solo') {
+        btnSolo.classList.add('ring-4', 'ring-white');
+        if (rules.botCount === 0) {
+          document.getElementById('cfgBotCount').value = '2';
+          saveRulesFromUI();
+        }
+      } else if (mode === 'online') {
+        btnOnline.classList.add('ring-4', 'ring-white');
+        document.getElementById('panelOnlineSetup').classList.remove('hidden');
+        document.getElementById('startSoloHotseatWrap').classList.add('hidden');
+        document.getElementById('rowSoloBotCount').classList.add('hidden');
+      } else if (mode === 'hotseat') {
+        btnHotseat.classList.add('ring-4', 'ring-white');
+        document.getElementById('panelHotseatSetup').classList.remove('hidden');
+        renderHotseatNameInputs();
+      }
+    }
+
+    function renderHotseatNameInputs() {
+      const count = parseInt(document.getElementById('cfgHotseatHumans').value, 10);
+      const grid = document.getElementById('hotseatNamesGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        grid.innerHTML += `
+          <div>
+            <label class="block text-[8px] text-purple-300 mb-1">ГРАВЕЦЬ ${i + 1}:</label>
+            <input id="hotseatName_${i}" type="text" maxlength="10" value="ГРАВЕЦЬ ${i + 1}"
+              class="w-full bg-slate-950 border-2 border-slate-600 text-white px-2 py-1.5 text-[9px] uppercase" />
+          </div>
+        `;
+      }
+    }
+
+    // Генерація 4-значного коду кімнати
+    function generateRoomCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function showOnlineError(msg) {
+      const el = document.getElementById('onlineErrorMsg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function createOnlineRoom() {
+      if (!db || !currentUser) {
+        showOnlineError('Онлайн-сервіс ще підключається або недоступний.');
+        return;
+      }
+      saveRulesFromUI();
+      SoundFX.init();
+      SoundFX.suitOrder();
+
+      const nick = (document.getElementById('inpPlayerNick').value || 'ХОСТ').trim().toUpperCase().slice(0, 12);
+      const code = generateRoomCode();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+      const initialLobbyData = {
+        code,
+        status: 'lobby', // 'lobby' | 'playing'
+        hostUid: currentUser.uid,
+        rules: { ...rules },
+        lobbyPlayers: [
+          { uid: currentUser.uid, name: nick, isBot: false, avatarColor: PLAYER_COLORS[0] }
+        ],
+        gameState: null,
+        updatedAt: Date.now()
+      };
+
+      try {
+        await setDoc(roomRef, initialLobbyData);
+        onlineRoomCode = code;
+        isRoomHost = true;
+        subscribeToOnlineRoom(code);
+      } catch (e) {
+        showOnlineError('Не вдалося створити кімнату. Спробуйте ще раз.');
+      }
+    }
+
+    async function joinOnlineRoom() {
+      if (!db || !currentUser) {
+        showOnlineError('Онлайн-сервіс ще підключається.');
+        return;
+      }
+      const code = (document.getElementById('inpRoomCode').value || '').trim();
+      if (code.length !== 4) {
+        showOnlineError('Введіть 4-значний код кімнати!');
+        return;
+      }
+      const nick = (document.getElementById('inpPlayerNick').value || 'ГРАВЕЦЬ').trim().toUpperCase().slice(0, 12);
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showOnlineError(`Кімнату #${code} не знайдено!`);
+          return;
+        }
+        const data = snap.data();
+        if (data.status !== 'lobby') {
+          showOnlineError('Гра в цій кімнаті вже розпочалась!');
+          return;
+        }
+        const existingIdx = data.lobbyPlayers.findIndex(p => p.uid === currentUser.uid);
+        if (existingIdx === -1) {
+          if (data.lobbyPlayers.length >= 4) {
+            showOnlineError('Кімната заповнена (максимум 4 гравці)!');
+            return;
+          }
+          const updatedList = [
+            ...data.lobbyPlayers,
+            {
+              uid: currentUser.uid,
+              name: nick,
+              isBot: false,
+              avatarColor: PLAYER_COLORS[data.lobbyPlayers.length]
+            }
+          ];
+          await updateDoc(roomRef, { lobbyPlayers: updatedList, updatedAt: Date.now() });
+        }
+
+        onlineRoomCode = code;
+        isRoomHost = (data.hostUid === currentUser.uid);
+        SoundFX.init();
+        SoundFX.suitOrder();
+        subscribeToOnlineRoom(code);
+      } catch (e) {
+        showOnlineError('Помилка підключення до кімнати.');
+      }
+    }
+
+    function subscribeToOnlineRoom(code) {
+      if (onlineUnsubscribe) onlineUnsubscribe();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+      document.getElementById('screenMenu').classList.add('hidden');
+      document.getElementById('screenOnlineLobby').classList.remove('hidden');
+      document.getElementById('lobbyRoomCodeDisplay').textContent = code;
+
+      onlineUnsubscribe = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) {
+          returnToMenuDirect();
+          return;
+        }
+        const data = snap.data();
+        isRoomHost = (data.hostUid === currentUser?.uid);
+        rules = { ...DEFAULT_RULES, ...data.rules };
+
+        if (data.status === 'lobby') {
+          renderOnlineLobby(data);
+        } else if (data.status === 'playing' && data.gameState) {
+          document.getElementById('screenOnlineLobby').classList.add('hidden');
+          document.getElementById('screenGame').classList.remove('hidden');
+          document.getElementById('btnRulesModalInGame').classList.remove('hidden');
+          document.getElementById('btnToMenu').classList.remove('hidden');
+          document.getElementById('inGameRoomBadge').classList.remove('hidden');
+          document.getElementById('inGameRoomBadge').textContent = `КІМНАТА: ${code}`;
+          document.getElementById('quickEmotesBar').classList.remove('hidden');
+
+          // Застосовуємо стан із Firestore
+          const remote = data.gameState;
+          const prevTurn = state.currentTurn;
+          state = {
+            ...state,
+            ...remote,
+            selectedCardIds: state.selectedCardIds
+          };
+
+          myOnlinePlayerIndex = state.players.findIndex(p => p.uid === currentUser?.uid);
+          if (myOnlinePlayerIndex === -1) myOnlinePlayerIndex = 0;
+
+          if (prevTurn !== state.currentTurn && state.currentTurn === myOnlinePlayerIndex && !state.isRoundOver) {
+            SoundFX.cardPlay();
+          }
+
+          syncLogsUI();
+          updateUI();
+
+          if (state.isRoundOver) {
+            renderRoundResultModalFromState();
+          } else {
+            document.getElementById('roundResultModal').classList.add('hidden');
+            // Якщо зараз хід бота — керує хост кімнати
+            const activeP = state.players[state.currentTurn];
+            if (isRoomHost && activeP && activeP.isBot) {
+              scheduleBotTurn();
+            }
+          }
+        }
+      }, (err) => {
+        console.error('Firestore snapshot error:', err);
+      });
+    }
+
+    function renderOnlineLobby(data) {
+      const listEl = document.getElementById('lobbyPlayersList');
+      document.getElementById('lobbyPlayersCount').textContent = data.lobbyPlayers.length;
+      listEl.innerHTML = '';
+
+      data.lobbyPlayers.forEach((p, idx) => {
+        const isHostBadge = idx === 0 ? '<span class="bg-amber-400 text-black px-1.5 py-0.5 text-[7px] ml-1">ХОСТ</span>' : '';
+        const typeLabel = p.isBot ? 'ШІ-БОТ' : 'ГРАВЕЦЬ';
+        listEl.innerHTML += `
+          <div class="pixel-box p-3 flex items-center gap-2.5">
+            <div class="w-8 h-8 ${p.avatarColor} border-2 border-black flex items-center justify-center text-black text-[10px] font-bold">
+              ${p.isBot ? 'ШІ' : idx + 1}
+            </div>
+            <div>
+              <div class="text-[10px] text-white flex items-center">${p.name} ${isHostBadge}</div>
+              <div class="text-[8px] text-slate-400 mt-0.5">${typeLabel}</div>
+            </div>
+          </div>
+        `;
+      });
+
+      const hostCtrl = document.getElementById('lobbyHostControls');
+      const btnStart = document.getElementById('btnLobbyStartMatch');
+      const waitTxt = document.getElementById('lobbyWaitingText');
+
+      if (isRoomHost) {
+        hostCtrl.classList.remove('hidden');
+        waitTxt.classList.add('hidden');
+        if (data.lobbyPlayers.length >= 2) {
+          btnStart.classList.remove('hidden');
+        } else {
+          btnStart.classList.add('hidden');
+        }
+      } else {
+        hostCtrl.classList.add('hidden');
+        btnStart.classList.add('hidden');
+        waitTxt.classList.remove('hidden');
+      }
+    }
+
+    async function lobbyAddBot() {
+      if (!isRoomHost || !onlineRoomCode) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) return;
+      const list = snap.data().lobbyPlayers || [];
+      if (list.length >= 4) return;
+      const botIdx = list.filter(p => p.isBot).length;
+      list.push({
+        uid: 'bot_' + Date.now(),
+        name: BOT_NAMES[botIdx % BOT_NAMES.length],
+        isBot: true,
+        avatarColor: PLAYER_COLORS[list.length]
+      });
+      await updateDoc(roomRef, { lobbyPlayers: list, updatedAt: Date.now() });
+      SoundFX.cardPlay();
+    }
+
+    async function lobbyRemoveBot() {
+      if (!isRoomHost || !onlineRoomCode) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) return;
+      const list = snap.data().lobbyPlayers || [];
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].isBot) {
+          list.splice(i, 1);
+          break;
+        }
+      }
+      await updateDoc(roomRef, { lobbyPlayers: list, updatedAt: Date.now() });
+      SoundFX.cardDraw();
+    }
+
+    function copyRoomCode() {
+      if (!onlineRoomCode) return;
+      const temp = document.createElement('input');
+      temp.value = onlineRoomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      SoundFX.cardPlay();
+    }
+
+    async function leaveOnlineRoom() {
+      if (onlineUnsubscribe) {
+        onlineUnsubscribe();
+        onlineUnsubscribe = null;
+      }
+      onlineRoomCode = null;
+      isRoomHost = false;
+      document.getElementById('screenOnlineLobby').classList.add('hidden');
+      document.getElementById('screenMenu').classList.remove('hidden');
+    }
+
+    async function hostStartOnlineMatch() {
+      if (!isRoomHost || !onlineRoomCode) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) return;
+      const lobbyPlayers = snap.data().lobbyPlayers || [];
+      if (lobbyPlayers.length < 2) return;
+
+      state.roundNumber = 1;
+      state.players = lobbyPlayers.map((lp, idx) => ({
+        id: idx,
+        uid: lp.uid,
+        name: lp.name,
+        isBot: lp.isBot,
+        hand: [],
+        totalScore: 0,
+        avatarColor: lp.avatarColor || PLAYER_COLORS[idx]
+      }));
+
+      setupNewRoundState(true);
+      await pushOnlineState('playing');
+    }
+
+    async function pushOnlineState(statusOverride = 'playing') {
+      if (gameMode !== 'online' || !onlineRoomCode || !db) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
+      const serializableState = {
+        roundNumber: state.roundNumber,
+        players: state.players,
+        deck: state.deck,
+        discard: state.discard,
+        logs: state.logs.slice(0, 8),
+        currentTurn: state.currentTurn,
+        orderedSuit: state.orderedSuit,
+        pendingDraw: state.pendingDraw,
+        pendingSkipAfterDraw: state.pendingSkipAfterDraw,
+        pendingDrawType: state.pendingDrawType,
+        mustCoverSix: state.mustCoverSix,
+        hasDrawnThisTurn: state.hasDrawnThisTurn,
+        isRoundOver: state.isRoundOver,
+        roundSummaryRows: state.roundSummaryRows || [],
+        roundSummaryTitle: state.roundSummaryTitle || '',
+        roundSummarySubtitle: state.roundSummarySubtitle || '',
+        matchOver: state.matchOver || false
+      };
+      try {
+        await updateDoc(roomRef, {
+          status: statusOverride,
+          gameState: serializableState,
+          updatedAt: Date.now()
+        });
+      } catch (e) {
+        console.error('Failed to push state:', e);
+      }
+    }
+
+    async function sendQuickEmote(text) {
+      const meIdx = getControlledPlayerIndex();
+      const me = state.players[meIdx];
+      if (!me) return;
+      addLog(`💬 ${me.name}: «${text}»`);
+      SoundFX.suitOrder();
+      if (gameMode === 'online') {
+        await pushOnlineState();
+      }
+    }
+
+    function createDeck36() {
+      const deck = [];
+      let uid = 1;
+      for (const s of Object.keys(SUITS)) {
+        for (const r of RANKS) {
+          deck.push({ id: uid++, suit: s, rank: r });
+        }
+      }
+      // Перемішування Фішера — Єйтса
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function drawOneFromDeck() {
+      if (state.deck.length === 0) {
+        if (state.discard.length <= 1) return null;
+        const topCard = state.discard.pop();
+        const recycled = [...state.discard];
+        for (let i = recycled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [recycled[i], recycled[j]] = [recycled[j], recycled[i]];
+        }
+        state.deck = recycled;
+        state.discard = [topCard];
+        addLog('Колоду перетасовано з відбою!');
+      }
+      return state.deck.pop();
+    }
+
+    function addLog(msg) {
+      state.logs.unshift(msg);
+      if (state.logs.length > 8) state.logs.length = 8;
+      syncLogsUI();
+    }
+
+    function syncLogsUI() {
+      const list = document.getElementById('gameLogList');
+      if (!list) return;
+      list.innerHTML = '';
+      state.logs.forEach(line => {
+        const item = document.createElement('div');
+        item.textContent = `• ${line}`;
+        list.appendChild(item);
+      });
+    }
+
+    function triggerShake() {
+      const gameEl = document.getElementById('screenGame');
+      gameEl.classList.remove('shake-effect');
+      void gameEl.offsetWidth;
+      gameEl.classList.add('shake-effect');
+    }
+
+    // Старт локального або соло матчу
+    function startLocalOrSoloMatch() {
+      saveRulesFromUI();
+      SoundFX.init();
+      SoundFX.suitOrder();
+
+      state.roundNumber = 1;
+      state.players = [];
+
+      if (gameMode === 'hotseat') {
+        const humansCount = parseInt(document.getElementById('cfgHotseatHumans').value, 10);
+        for (let i = 0; i < humansCount; i++) {
+          const inp = document.getElementById(`hotseatName_${i}`);
+          const name = (inp && inp.value.trim()) ? inp.value.trim().toUpperCase() : `ГРАВЕЦЬ ${i + 1}`;
+          state.players.push({
+            id: i,
+            uid: `local_${i}`,
+            name,
+            isBot: false,
+            hand: [],
+            totalScore: 0,
+            avatarColor: PLAYER_COLORS[i]
+          });
+        }
+        const botsToAdd = Math.min(rules.botCount, 4 - humansCount);
+        for (let b = 0; b < botsToAdd; b++) {
+          const idx = state.players.length;
+          state.players.push({
+            id: idx,
+            uid: `bot_${b}`,
+            name: BOT_NAMES[b],
+            isBot: true,
+            hand: [],
+            totalScore: 0,
+            avatarColor: PLAYER_COLORS[idx]
+          });
+        }
+      } else {
+        // Solo проти ботів
+        const bots = Math.max(1, rules.botCount);
+        state.players.push({
+          id: 0,
+          uid: 'solo_human',
+          name: 'ВИ',
+          isBot: false,
+          hand: [],
+          totalScore: 0,
+          avatarColor: PLAYER_COLORS[0]
+        });
+        for (let i = 0; i < bots; i++) {
+          state.players.push({
+            id: i + 1,
+            uid: `bot_${i}`,
+            name: BOT_NAMES[i],
+            isBot: true,
+            hand: [],
+            totalScore: 0,
+            avatarColor: PLAYER_COLORS[i + 1]
+          });
+        }
+      }
+
+      document.getElementById('screenMenu').classList.add('hidden');
+      document.getElementById('roundResultModal').classList.add('hidden');
+      document.getElementById('screenGame').classList.remove('hidden');
+      document.getElementById('btnRulesModalInGame').classList.remove('hidden');
+      document.getElementById('btnToMenu').classList.remove('hidden');
+      document.getElementById('inGameRoomBadge').classList.add('hidden');
+      document.getElementById('quickEmotesBar').classList.add('hidden');
+
+      startNextRound(true);
+    }
+
+    function setupNewRoundState(isFirst = false) {
+      if (!isFirst) {
+        state.roundNumber++;
+      }
+      state.deck = createDeck36();
+      state.discard = [];
+      state.logs = [];
+      state.orderedSuit = null;
+      state.pendingDraw = 0;
+      state.pendingSkipAfterDraw = false;
+      state.pendingDrawType = null;
+      state.mustCoverSix = false;
+      state.hasDrawnThisTurn = false;
+      state.selectedCardIds = [];
+      state.isRoundOver = false;
+      state.matchOver = false;
+      state.currentTurn = 0;
+
+      for (const p of state.players) {
+        p.hand = [];
+        for (let c = 0; c < rules.initialCards; c++) {
+          const card = drawOneFromDeck();
+          if (card) p.hand.push(card);
+        }
+      }
+
+      let firstCard = drawOneFromDeck();
+      let attempts = 0;
+      while (
+        firstCard &&
+        attempts < 20 &&
+        (firstCard.rank === rules.wildRank ||
+         (firstCard.suit === 'S' && firstCard.rank === rules.spadeThreat) ||
+         firstCard.rank === '6' ||
+         firstCard.rank === '7' ||
+         firstCard.rank === 'A')
+      ) {
+        state.deck.unshift(firstCard);
+        firstCard = drawOneFromDeck();
+        attempts++;
+      }
+      if (firstCard) {
+        state.discard.push(firstCard);
+      }
+
+      addLog(`Раунд #${state.roundNumber} почався! Перша карта: ${RANK_LABELS[firstCard.rank]}${SUITS[firstCard.suit].symbol}`);
+    }
+
+    async function startNextRound(isFirst = false) {
+      if (state.botTimer) clearTimeout(state.botTimer);
+      document.getElementById('roundResultModal').classList.add('hidden');
+
+      if (gameMode === 'online') {
+        if (!isRoomHost) return;
+        setupNewRoundState(isFirst);
+        await pushOnlineState('playing');
+        return;
+      }
+
+      setupNewRoundState(isFirst);
+      hotseatScreenLocked = false;
+      updateUI();
+    }
+
+    function confirmHotseatReady() {
+      hotseatScreenLocked = false;
+      document.getElementById('hotseatPassModal').classList.add('hidden');
+      SoundFX.cardPlay();
+      updateUI();
+    }
+
+    function getControlledPlayerIndex() {
+      if (gameMode === 'online') return myOnlinePlayerIndex;
+      if (gameMode === 'hotseat') {
+        const active = state.players[state.currentTurn];
+        if (active && !active.isBot) return state.currentTurn;
+        return 0;
+      }
+      return 0;
+    }
+
+    function isMyTurnNow() {
+      if (state.isRoundOver) return false;
+      const active = state.players[state.currentTurn];
+      if (!active || active.isBot) return false;
+      if (gameMode === 'online') return state.currentTurn === myOnlinePlayerIndex;
+      if (gameMode === 'hotseat') return !hotseatScreenLocked;
+      return state.currentTurn === 0;
+    }
+
+    /**
+     * ============================================================================
+     * 5. ПЕРЕВІРКА ВАЛІДНОСТІ ХОДУ (ЯДРО ПРАВИЛ)
+     * ============================================================================
+     */
+    function getTopDiscard() {
+      return state.discard[state.discard.length - 1];
+    }
+
+    function isWildCard(card) {
+      return rules.wildRank !== 'NONE' && card.rank === rules.wildRank;
+    }
+
+    function isSpadeThreatCard(card) {
+      return rules.spadeThreat !== 'NONE' && card.suit === 'S' && card.rank === rules.spadeThreat;
+    }
+
+    function canPlaySingleCard(card) {
+      const top = getTopDiscard();
+      if (!top) return true;
+
+      // 1. Якщо висить штраф на взяття карт
+      if (state.pendingDraw > 0) {
+        if (state.pendingDrawType === 'sevenEight' && rules.stackDraw) {
+          const isSevenActive = card.rank === '7' && rules.sevenDraw > 0;
+          const isEightActive = card.rank === '8' && rules.eightDraw > 0;
+          return isSevenActive || isEightActive;
+        }
+        return false;
+      }
+
+      // 2. Універсальна карта замовлення масті (кладеться на будь-яку карту)
+      if (isWildCard(card) && !isSpadeThreatCard(card)) {
+        return true;
+      }
+
+      // 3. Якщо замовлена конкретна масть попередньою спецкартою
+      if (state.orderedSuit) {
+        return card.suit === state.orderedSuit || card.rank === top.rank;
+      }
+
+      // 4. Базове правило: збіг за мастю або за номіналом
+      return card.suit === top.suit || card.rank === top.rank;
+    }
+
+    /**
+     * ============================================================================
+     * 6. ДІЇ ГРАВЦЯ (ВИБІР КАРТ, ХІД, ДОБІР, ПАС)
+     * ============================================================================
+     */
+    function toggleSelectCard(cardId) {
+      if (!isMyTurnNow()) return;
+      const pIdx = getControlledPlayerIndex();
+      const player = state.players[pIdx];
+      const card = player.hand.find(c => c.id === cardId);
+      if (!card) return;
+
+      // Якщо мульти-скидання вимкнено або карта не підходить для першого вибору
+      if (!rules.multiPlay) {
+        if (!canPlaySingleCard(card)) return;
+        executePlayCards(pIdx, [card]);
+        return;
+      }
+
+      const idx = state.selectedCardIds.indexOf(cardId);
+      if (idx !== -1) {
+        state.selectedCardIds.splice(idx, 1);
+        SoundFX.cardDraw();
+        updateUI();
+        return;
+      }
+
+      if (state.selectedCardIds.length === 0) {
+        if (!canPlaySingleCard(card)) return;
+        state.selectedCardIds.push(cardId);
+        SoundFX.cardPlay();
+      } else {
+        const firstSelected = player.hand.find(c => c.id === state.selectedCardIds[0]);
+        if (firstSelected && firstSelected.rank === card.rank) {
+          state.selectedCardIds.push(cardId);
+          SoundFX.cardPlay();
+        } else if (canPlaySingleCard(card)) {
+          state.selectedCardIds = [cardId];
+          SoundFX.cardPlay();
+        }
+      }
+
+      updateUI();
+    }
+
+    function handlePlaySelectedCards() {
+      if (!isMyTurnNow()) return;
+      if (state.selectedCardIds.length === 0) return;
+
+      const pIdx = getControlledPlayerIndex();
+      const player = state.players[pIdx];
+      const cardsToPlay = state.selectedCardIds
+        .map(id => player.hand.find(c => c.id === id))
+        .filter(Boolean);
+
+      if (cardsToPlay.length === 0) return;
+      state.selectedCardIds = [];
+      executePlayCards(pIdx, cardsToPlay);
+    }
+
+    async function handlePlayerDrawClick() {
+      if (!isMyTurnNow()) return;
+      const pIdx = getControlledPlayerIndex();
+
+      // Випадок 1: Гравець зобов'язаний взяти накопичений штраф
+      if (state.pendingDraw > 0) {
+        await applyPendingPenaltyToPlayer(pIdx);
+        return;
+      }
+
+      // Випадок 2: Обов'язкове накриття Шістки (6)
+      if (state.mustCoverSix) {
+        const drawn = drawOneFromDeck();
+        if (!drawn) {
+          addLog('Колода порожня! Шістка залишається ненакритою.');
+          state.mustCoverSix = false;
+          await advanceTurn(1);
+          return;
+        }
+        state.players[pIdx].hand.push(drawn);
+        SoundFX.cardDraw();
+        addLog(`${state.players[pIdx].name} бере карту, щоб накрити 6.`);
+        if (gameMode === 'online') await pushOnlineState();
+        else updateUI();
+        return;
+      }
+
+      // Випадок 3: Звичайний добір 1 карти за хід
+      if (state.hasDrawnThisTurn) return;
+
+      const drawn = drawOneFromDeck();
+      if (!drawn) {
+        addLog('Колода порожня! Перехід ходу.');
+        await advanceTurn(1);
+        return;
+      }
+
+      state.players[pIdx].hand.push(drawn);
+      state.hasDrawnThisTurn = true;
+      SoundFX.cardDraw();
+      addLog(`${state.players[pIdx].name} бере карту з колоди.`);
+      if (gameMode === 'online') await pushOnlineState();
+      else updateUI();
+    }
+
+    async function handlePlayerPassClick() {
+      if (!isMyTurnNow()) return;
+      if (!state.hasDrawnThisTurn) return;
+      const pIdx = getControlledPlayerIndex();
+      addLog(`${state.players[pIdx].name} натискає ПАС.`);
+      await advanceTurn(1);
+    }
+
+    /**
+     * ============================================================================
+     * 7. ВИКОНАННЯ ХОДУ КАРТАМИ ТА ЗАСТОСУВАННЯ ЕФЕКТІВ
+     * ============================================================================
+     */
+    async function executePlayCards(playerIdx, cards, botChosenSuit = null) {
+      const player = state.players[playerIdx];
+
+      for (const c of cards) {
+        const handIdx = player.hand.findIndex(hc => hc.id === c.id);
+        if (handIdx !== -1) {
+          player.hand.splice(handIdx, 1);
+        }
+        state.discard.push(c);
+      }
+
+      state.orderedSuit = null;
+      state.hasDrawnThisTurn = false;
+
+      const topCard = cards[cards.length - 1];
+      const cardsDesc = cards.map(c => `${RANK_LABELS[c.rank]}${SUITS[c.suit].symbol}`).join(', ');
+      addLog(`${player.name} кладе: ${cardsDesc}`);
+      SoundFX.cardPlay();
+
+      const discardEl = document.getElementById('discardPile');
+      if (discardEl) {
+        discardEl.classList.remove('card-drop-anim');
+        void discardEl.offsetWidth;
+        discardEl.classList.add('card-drop-anim');
+      }
+
+      // Підрахунок кількості карт замовлення масті у фінішному ході!
+      const finishedRound = player.hand.length === 0;
+      const wildCardsInMoveCount = cards.filter(c => isWildCard(c)).length;
+      const finishedWildCount = finishedRound ? wildCardsInMoveCount : 0;
+
+      // Якщо зіграна 6 при активному правилі «обов'язково накрити»
+      if (topCard.rank === '6' && rules.sixRule === 'cover') {
+        state.mustCoverSix = true;
+        if (finishedRound) {
+          await finishRound(playerIdx, 0);
+          return;
+        }
+        addLog(`${player.name} має накрити шістку!`);
+        if (gameMode === 'online') await pushOnlineState();
+        else updateUI();
+        if (player.isBot && (gameMode !== 'online' || isRoomHost)) scheduleBotTurn();
+        return;
+      } else {
+        state.mustCoverSix = false;
+      }
+
+      // Перевірка на Пікову загрозу (♠Q або ♠K)
+      const spadeCards = cards.filter(c => isSpadeThreatCard(c));
+      if (spadeCards.length > 0) {
+        state.pendingDraw += rules.spadeDraw * spadeCards.length;
+        state.pendingSkipAfterDraw = rules.spadeSkip;
+        state.pendingDrawType = 'spadeThreat';
+        SoundFX.penalty();
+        triggerShake();
+        addLog(`УВАГА! Пікова загроза: +${state.pendingDraw} карт!`);
+      }
+
+      // Перевірка на 7 та 8
+      if (topCard.rank === '7' && rules.sevenDraw > 0) {
+        state.pendingDraw += rules.sevenDraw * cards.length;
+        state.pendingSkipAfterDraw = rules.sevenSkip;
+        state.pendingDrawType = 'sevenEight';
+        SoundFX.penalty();
+        if (state.pendingDraw >= 4) triggerShake();
+        addLog(`Штраф від 7: тепер +${state.pendingDraw} карт!`);
+      } else if (topCard.rank === '8' && rules.eightDraw > 0) {
+        state.pendingDraw += rules.eightDraw * cards.length;
+        state.pendingSkipAfterDraw = rules.eightSkip;
+        state.pendingDrawType = 'sevenEight';
+        SoundFX.penalty();
+        if (state.pendingDraw >= 4) triggerShake();
+        addLog(`Штраф від 8: тепер +${state.pendingDraw} карт!`);
+      }
+
+      // Перевірка на Туз
+      let skipSteps = 1;
+      if (topCard.rank === 'A' && rules.aceSkip) {
+        skipSteps = 1 + cards.length;
+        addLog(`Туз! Пропуск ходу (${cards.length}).`);
+      }
+
+      // Якщо гравець закінчив раунд
+      if (finishedRound) {
+        await finishRound(playerIdx, finishedWildCount);
+        return;
+      }
+
+      // Якщо зіграна Універсальна карта замовлення масті
+      if (isWildCard(topCard) && !isSpadeThreatCard(topCard)) {
+        if (player.isBot) {
+          const chosen = botChosenSuit || chooseBestSuitForBot(player);
+          state.orderedSuit = chosen;
+          SoundFX.suitOrder();
+          addLog(`${player.name} замовляє масть: ${SUITS[chosen].symbol} (${SUITS[chosen].name})`);
+          await advanceTurn(skipSteps);
+        } else {
+          state.pendingWildPlayerIndex = playerIdx;
+          updateUI();
+          document.getElementById('suitPickerModal').classList.remove('hidden');
+        }
+        return;
+      }
+
+      await advanceTurn(skipSteps);
+    }
+
+    async function confirmSuitChoice(suit) {
+      document.getElementById('suitPickerModal').classList.add('hidden');
+      const pIdx = getControlledPlayerIndex();
+      state.orderedSuit = suit;
+      SoundFX.suitOrder();
+      addLog(`${state.players[pIdx].name} замовляє масть: ${SUITS[suit].symbol} (${SUITS[suit].name})`);
+      await advanceTurn(1);
+    }
+
+    async function applyPendingPenaltyToPlayer(playerIdx) {
+      const player = state.players[playerIdx];
+      const count = state.pendingDraw;
+      let actuallyDrawn = 0;
+
+      for (let i = 0; i < count; i++) {
+        const card = drawOneFromDeck();
+        if (card) {
+          player.hand.push(card);
+          actuallyDrawn++;
+        }
+      }
+
+      SoundFX.cardDraw();
+      addLog(`${player.name} бере штрафні карти: ${actuallyDrawn} шт.`);
+
+      const shouldSkip = state.pendingSkipAfterDraw;
+      state.pendingDraw = 0;
+      state.pendingSkipAfterDraw = false;
+      state.pendingDrawType = null;
+      state.hasDrawnThisTurn = false;
+
+      if (shouldSkip) {
+        addLog(`${player.name} пропускає хід після штрафу.`);
+        await advanceTurn(1);
+      } else {
+        if (gameMode === 'online') await pushOnlineState();
+        else updateUI();
+        if (player.isBot && (gameMode !== 'online' || isRoomHost)) scheduleBotTurn();
+      }
+    }
+
+    async function advanceTurn(steps = 1) {
+      if (state.isRoundOver) return;
+      const total = state.players.length;
+      const prevTurn = state.currentTurn;
+      state.currentTurn = (state.currentTurn + steps) % total;
+      state.hasDrawnThisTurn = false;
+      state.selectedCardIds = [];
+
+      if (gameMode === 'online') {
+        await pushOnlineState();
+        return;
+      }
+
+      const nextPlayer = state.players[state.currentTurn];
+      // У режимі Hot-Seat якщо хід перейшов до іншої живої людини — показуємо екран передачі пристрою
+      if (gameMode === 'hotseat' && !nextPlayer.isBot && state.currentTurn !== prevTurn) {
+        hotseatScreenLocked = true;
+        document.getElementById('hotseatNextPlayerName').textContent = nextPlayer.name;
+        document.getElementById('hotseatPassModal').classList.remove('hidden');
+      }
+
+      updateUI();
+
+      if (nextPlayer.isBot) {
+        scheduleBotTurn();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 8. ШТУЧНИЙ ІНТЕЛЕКТ БОТІВ (ШІ)
+     * ============================================================================
+     */
+    function scheduleBotTurn() {
+      if (state.botTimer) clearTimeout(state.botTimer);
+      state.botTimer = setTimeout(() => {
+        executeBotTurn();
+      }, 750);
+    }
+
+    function chooseBestSuitForBot(bot) {
+      const counts = { S: 0, C: 0, H: 0, D: 0 };
+      for (const c of bot.hand) {
+        if (!isWildCard(c)) counts[c.suit]++;
+      }
+      let bestSuit = 'S';
+      let maxCount = -1;
+      for (const s of Object.keys(counts)) {
+        if (counts[s] > maxCount) {
+          maxCount = counts[s];
+          bestSuit = s;
+        }
+      }
+      return bestSuit;
+    }
+
+    async function executeBotTurn() {
+      if (state.isRoundOver) return;
+      const botIdx = state.currentTurn;
+      const bot = state.players[botIdx];
+      if (!bot || !bot.isBot) return;
+
+      // 1. Якщо на боті висить штраф
+      if (state.pendingDraw > 0) {
+        const defenseCards = bot.hand.filter(c => canPlaySingleCard(c));
+        if (defenseCards.length > 0) {
+          const sameRank = rules.multiPlay
+            ? bot.hand.filter(c => c.rank === defenseCards[0].rank)
+            : [defenseCards[0]];
+          await executePlayCards(botIdx, sameRank);
+        } else {
+          await applyPendingPenaltyToPlayer(botIdx);
+        }
+        return;
+      }
+
+      // 2. Пошук доступних карт для ходу
+      const playableCards = bot.hand.filter(c => canPlaySingleCard(c));
+
+      if (playableCards.length > 0) {
+        playableCards.sort((a, b) => {
+          const aWild = isWildCard(a) ? 1 : 0;
+          const bWild = isWildCard(b) ? 1 : 0;
+          if (aWild !== bWild) return aWild - bWild;
+          return getCardPoints(b) - getCardPoints(a);
+        });
+
+        const chosenCard = playableCards[0];
+        let cardsToPlay = [chosenCard];
+
+        if (rules.multiPlay) {
+          const duplicates = bot.hand.filter(c => c.rank === chosenCard.rank);
+          if (duplicates.length > 1) {
+            cardsToPlay = [chosenCard, ...duplicates.filter(d => d.id !== chosenCard.id)];
+          }
+        }
+
+        const chosenSuit = chooseBestSuitForBot(bot);
+        await executePlayCards(botIdx, cardsToPlay, chosenSuit);
+        return;
+      }
+
+      // 3. Якщо бот має накрити 6
+      if (state.mustCoverSix) {
+        const drawn = drawOneFromDeck();
+        if (!drawn) {
+          state.mustCoverSix = false;
+          await advanceTurn(1);
+          return;
+        }
+        bot.hand.push(drawn);
+        SoundFX.cardDraw();
+        addLog(`${bot.name} бере карту (накриває 6).`);
+        if (gameMode === 'online') await pushOnlineState();
+        else updateUI();
+        scheduleBotTurn();
+        return;
+      }
+
+      // 4. Звичайний добір карти
+      if (!state.hasDrawnThisTurn) {
+        const drawn = drawOneFromDeck();
+        if (!drawn) {
+          await advanceTurn(1);
+          return;
+        }
+        bot.hand.push(drawn);
+        state.hasDrawnThisTurn = true;
+        SoundFX.cardDraw();
+        addLog(`${bot.name} бере карту з колоди.`);
+        if (gameMode === 'online') await pushOnlineState();
+        else updateUI();
+        scheduleBotTurn();
+        return;
+      }
+
+      // 5. Пас
+      addLog(`${bot.name} пасує.`);
+      await advanceTurn(1);
+    }
+
+    /**
+     * ============================================================================
+     * 9. ЗАВЕРШЕННЯ РАУНДУ ТА ПІДРАХУНОК ОЧОК
+     * ============================================================================
+     */
+    async function finishRound(winnerIdx, finishedWildCount = 0) {
+      state.isRoundOver = true;
+      if (state.botTimer) clearTimeout(state.botTimer);
+
+      const winner = state.players[winnerIdx];
+      let matchLoser = null;
+      const summaryRows = [];
+
+      state.players.forEach((p, idx) => {
+        let roundPoints = 0;
+        let note = '';
+
+        if (idx === winnerIdx) {
+          if (finishedWildCount > 0 && rules.wildFinishBonus > 0) {
+            const multiplier = rules.wildBonusPerCard ? finishedWildCount : 1;
+            const totalBonus = rules.wildFinishBonus * multiplier;
+            roundPoints = -totalBonus;
+            note = finishedWildCount > 1 && rules.wildBonusPerCard
+              ? ` (-${rules.wildFinishBonus}×${finishedWildCount} = -${totalBonus}!)`
+              : ` (бонус -${totalBonus}!)`;
+          } else {
+            roundPoints = 0;
+            note = ' (переможець)';
+          }
+        } else {
+          roundPoints = p.hand.reduce((sum, c) => sum + getCardPoints(c), 0);
+        }
+
+        p.totalScore += roundPoints;
+
+        if (rules.exactReset && p.totalScore === rules.scoreLimit) {
+          p.totalScore = 0;
+          note += ' [СКИДАННЯ ДО 0!]';
+        }
+
+        if (p.totalScore > rules.scoreLimit || (!rules.exactReset && p.totalScore >= rules.scoreLimit)) {
+          matchLoser = p;
+        }
+
+        const handDesc = p.hand.length === 0
+          ? '0 карт'
+          : p.hand.map(c => `${RANK_LABELS[c.rank]}${SUITS[c.suit].symbol}`).join(' ');
+
+        summaryRows.push({
+          isWinner: idx === winnerIdx,
+          name: p.name,
+          handDesc,
+          roundPoints,
+          note,
+          totalScore: p.totalScore,
+          exceeded: p.totalScore > rules.scoreLimit
+        });
+      });
+
+      state.roundSummaryRows = summaryRows;
+      state.matchOver = Boolean(matchLoser);
+
+      if (matchLoser) {
+        state.roundSummaryTitle = 'МАТЧ ЗАВЕРШЕНО!';
+        state.roundSummarySubtitle = `${matchLoser.name} перевищив ліміт у ${rules.scoreLimit} очок і програв матч!`;
+      } else {
+        state.roundSummaryTitle = `РАУНД #${state.roundNumber} ЗАВЕРШЕНО`;
+        state.roundSummarySubtitle = `Переможець раунду: ${winner.name}!`;
+      }
+
+      if (gameMode === 'online') {
+        await pushOnlineState();
+      } else {
+        updateUI();
+        renderRoundResultModalFromState();
+      }
+    }
+
+    function renderRoundResultModalFromState() {
+      const tbody = document.getElementById('resultTableBody');
+      tbody.innerHTML = '';
+
+      (state.roundSummaryRows || []).forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = row.isWinner ? 'text-emerald-300' : 'text-slate-200';
+        tr.innerHTML = `
+          <td class="py-2 pr-2 font-bold">${row.name}</td>
+          <td class="py-2 pr-2 text-[8px] text-slate-400">${row.handDesc}</td>
+          <td class="py-2 pr-2">${row.roundPoints > 0 ? '+' + row.roundPoints : row.roundPoints}${row.note}</td>
+          <td class="py-2 font-bold ${row.exceeded ? 'text-rose-400' : 'text-amber-300'}">${row.totalScore}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('resultModalTitle').textContent = state.roundSummaryTitle;
+      document.getElementById('resultModalSubtitle').textContent = state.roundSummarySubtitle;
+
+      const btnNext = document.getElementById('btnNextRound');
+      const btnRestart = document.getElementById('btnRestartMatch');
+
+      if (gameMode === 'online' && !isRoomHost) {
+        btnNext.classList.add('hidden');
+        btnRestart.classList.add('hidden');
+      } else if (state.matchOver) {
+        btnNext.classList.add('hidden');
+        btnRestart.classList.remove('hidden');
+      } else {
+        btnNext.classList.remove('hidden');
+        btnRestart.classList.add('hidden');
+      }
+
+      document.getElementById('roundResultModal').classList.remove('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * 10. ОНОВЛЕННЯ ІНТЕРФЕЙСУ (UI RENDERING)
+     * ============================================================================
+     */
+    function updateUI() {
+      if (!state.players || state.players.length === 0) return;
+
+      document.getElementById('lblRoundNum').textContent = state.roundNumber;
+      document.getElementById('lblScoreLimit').textContent = rules.scoreLimit;
+      document.getElementById('lblDeckCount').textContent = state.deck.length;
+
+      const topCard = getTopDiscard();
+      const discardEl = document.getElementById('discardPile');
+      if (topCard) {
+        discardEl.innerHTML = renderCardHTML(topCard);
+      }
+
+      const suitBadge = document.getElementById('orderedSuitBadge');
+      const suitSym = document.getElementById('orderedSuitSymbol');
+      if (state.orderedSuit) {
+        suitBadge.classList.remove('hidden');
+        suitSym.textContent = SUITS[state.orderedSuit].symbol;
+        suitSym.style.color = SUITS[state.orderedSuit].color === '#0f172a' ? '#f8fafc' : '#fb7185';
+      } else {
+        suitBadge.classList.add('hidden');
+      }
+
+      const penaltyBanner = document.getElementById('penaltyBanner');
+      if (state.pendingDraw > 0) {
+        penaltyBanner.classList.remove('hidden');
+        penaltyBanner.textContent = `ШТРАФ: +${state.pendingDraw} КАРТ!`;
+      } else {
+        penaltyBanner.classList.add('hidden');
+      }
+
+      const coverSixBanner = document.getElementById('coverSixBanner');
+      if (state.mustCoverSix) {
+        coverSixBanner.classList.remove('hidden');
+      } else {
+        coverSixBanner.classList.add('hidden');
+      }
+
+      const myIdx = getControlledPlayerIndex();
+      const human = state.players[myIdx] || state.players[0];
+      const activePlayer = state.players[state.currentTurn];
+      const isHumanTurn = isMyTurnNow();
+
+      const turnBanner = document.getElementById('turnBanner');
+      if (activePlayer) {
+        if (isHumanTurn) {
+          if (state.pendingDraw > 0) {
+            const canDefend = state.pendingDrawType === 'sevenEight' && rules.stackDraw &&
+              human.hand.some(c => canPlaySingleCard(c));
+            turnBanner.textContent = canDefend
+              ? `Штраф +${state.pendingDraw}! Переведіть (7/8) або візьміть карти.`
+              : `Штраф +${state.pendingDraw}! Натисніть «Взяти карту».`;
+            turnBanner.className = 'text-[10px] sm:text-xs text-rose-400 leading-snug min-h-[28px]';
+          } else if (state.mustCoverSix) {
+            turnBanner.textContent = `Накрийте шістку (6) або тягніть карту з колоди!`;
+            turnBanner.className = 'text-[10px] sm:text-xs text-amber-300 leading-snug min-h-[28px]';
+          } else {
+            turnBanner.textContent = state.hasDrawnThisTurn
+              ? `Походіть підходящою картою або натисніть «ПАС».`
+              : `Ваш хід (${human.name})! Оберіть карту або візьміть з колоди.`;
+            turnBanner.className = 'text-[10px] sm:text-xs text-emerald-400 leading-snug min-h-[28px]';
+          }
+        } else {
+          turnBanner.textContent = `Хід гравця: ${activePlayer.name}...`;
+          turnBanner.className = 'text-[10px] sm:text-xs text-sky-300 leading-snug min-h-[28px]';
+        }
+      }
+
+      // Рендер усіх інших учасників столу (окрім поточного локального гравця знизу)
+      const botsArea = document.getElementById('botsArea');
+      botsArea.innerHTML = '';
+      state.players.forEach((other, idx) => {
+        if (idx === myIdx) return;
+        const isTurn = state.currentTurn === idx && !state.isRoundOver;
+        let miniCardsHTML = '';
+        const visibleBacks = Math.min(other.hand.length, 8);
+        for (let i = 0; i < visibleBacks; i++) {
+          miniCardsHTML += `<div class="w-5 h-7 card-back -ml-1.5 first:ml-0"></div>`;
+        }
+
+        const badgeText = other.isBot ? 'ШІ' : `Г${idx + 1}`;
+        const botDiv = document.createElement('div');
+        botDiv.className = `pixel-box p-2.5 flex items-center justify-between gap-2 ${isTurn ? 'active-turn-ring' : ''}`;
+        botDiv.innerHTML = `
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 ${other.avatarColor} border-2 border-black flex items-center justify-center text-black text-[10px] font-bold">
+              ${badgeText}
+            </div>
+            <div>
+              <div class="text-[9px] sm:text-[10px] text-white">${other.name}</div>
+              <div class="text-[8px] text-amber-300 mt-0.5">ОЧКИ: ${other.totalScore} • КАРТ: ${other.hand.length}</div>
+            </div>
+          </div>
+          <div class="flex items-center pl-2">
+            ${miniCardsHTML}
+          </div>
+        `;
+        botsArea.appendChild(botDiv);
+      });
+
+      // Зона активного нижнього гравця
+      document.getElementById('lblLocalPlayerName').textContent = human.name;
+      document.getElementById('lblPlayerScore').textContent = human.totalScore;
+      document.getElementById('lblPlayerLimit').textContent = rules.scoreLimit;
+
+      const avatarEl = document.getElementById('playerAvatar');
+      avatarEl.className = `w-8 h-8 ${human.avatarColor} border-2 border-black flex items-center justify-center text-black text-xs font-bold`;
+      avatarEl.textContent = human.name.slice(0, 2);
+
+      const playerZone = document.getElementById('playerZone');
+      const activeTag = document.getElementById('playerActiveTag');
+      if (isHumanTurn) {
+        playerZone.classList.add('active-turn-ring');
+        activeTag.classList.remove('hidden');
+      } else {
+        playerZone.classList.remove('active-turn-ring');
+        activeTag.classList.add('hidden');
+      }
+
+      // Кнопки гравця
+      const btnPlay = document.getElementById('btnPlaySelected');
+      const btnDraw = document.getElementById('btnDrawCard');
+      const btnPass = document.getElementById('btnPassTurn');
+
+      if (rules.multiPlay && state.selectedCardIds.length > 0 && isHumanTurn) {
+        btnPlay.classList.remove('hidden');
+        document.getElementById('lblSelectedCount').textContent = state.selectedCardIds.length;
+      } else {
+        btnPlay.classList.add('hidden');
+      }
+
+      if (isHumanTurn && !state.hasDrawnThisTurn) {
+        btnDraw.classList.remove('hidden');
+        btnDraw.textContent = state.pendingDraw > 0
+          ? `ВЗЯТИ +${state.pendingDraw}`
+          : 'ВЗЯТИ КАРТУ';
+      } else {
+        btnDraw.classList.add('hidden');
+      }
+
+      if (isHumanTurn && state.hasDrawnThisTurn && !state.mustCoverSix && state.pendingDraw === 0) {
+        btnPass.classList.remove('hidden');
+      } else {
+        btnPass.classList.add('hidden');
+      }
+
+      // Карти в руці гравця (якщо Hot-Seat заблоковано на передачу пристрою — приховуємо сорочкою)
+      const handEl = document.getElementById('playerHand');
+      handEl.innerHTML = '';
+
+      if (gameMode === 'hotseat' && hotseatScreenLocked) {
+        human.hand.forEach(() => {
+          handEl.innerHTML += `<div class="playing-card card-back"></div>`;
+        });
+        return;
+      }
+
+      const firstSelectedCard = state.selectedCardIds.length > 0
+        ? human.hand.find(c => c.id === state.selectedCardIds[0])
+        : null;
+
+      human.hand.forEach(card => {
+        const isSelected = state.selectedCardIds.includes(card.id);
+        let playable = false;
+        if (isHumanTurn) {
+          if (firstSelectedCard) {
+            playable = card.rank === firstSelectedCard.rank || canPlaySingleCard(card);
+          } else {
+            playable = canPlaySingleCard(card);
+          }
+        }
+        const disabled = isHumanTurn && !playable;
+
+        handEl.innerHTML += renderCardHTML(card, {
+          playable,
+          selected: isSelected,
+          disabled,
+          onclick: isHumanTurn ? `toggleSelectCard(${card.id})` : ''
+        });
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 11. ДОПОМІЖНІ МОДАЛЬНІ ВІКНА ТА НАВІГАЦІЯ
+     * ============================================================================
+     */
+    function toggleRulesPreviewModal(show) {
+      const modal = document.getElementById('activeRulesModal');
+      if (!show) {
+        modal.classList.add('hidden');
+        return;
+      }
+      const wildMap = { J: 'Валет (В)', Q: 'Дама (Д)', K: 'Король (К)', NONE: 'Вимкнено' };
+      const spadeMap = { Q: 'Пікова Дама (♠Д)', K: 'Піковий Король (♠К)', NONE: 'Вимкнено' };
+
+      const bonusText = rules.wildFinishBonus > 0
+        ? `-${rules.wildFinishBonus} очок ${rules.wildBonusPerCard ? 'за кожну карту' : 'за хід'}`
+        : '0';
+
+      document.getElementById('activeRulesSummary').innerHTML = `
+        <div>• Ліміт очок: <b>${rules.scoreLimit}</b> (${rules.exactReset ? 'рівно = 0' : 'без скидання'})</div>
+        <div>• Шістка (6): <b>${rules.sixRule === 'cover' ? 'обов’язково накривати' : 'звичайна'}</b></div>
+        <div>• Сімка (7): <b>+${rules.sevenDraw} карт</b> (${rules.sevenSkip ? 'пропуск ходу' : 'без пропуску'})</div>
+        <div>• Вісімка (8): <b>+${rules.eightDraw} карт</b> (${rules.eightSkip ? 'пропуск ходу' : 'без пропуску'})</div>
+        <div>• Переведення 7/8: <b>${rules.stackDraw ? 'Увімкнено' : 'Вимкнено'}</b></div>
+        <div>• Замовлення масті: <b>${wildMap[rules.wildRank]}</b></div>
+        <div>• Пікова загроза: <b>${spadeMap[rules.spadeThreat]}</b> (+${rules.spadeDraw} карт, ${rules.spadeSkip ? 'пропуск' : 'без пропуску'})</div>
+        <div>• Туз (A): <b>${rules.aceSkip ? 'пропуск ходу' : 'звичайна карта'}</b></div>
+        <div>• Фініш на карту замовлення: <b>${bonusText}</b></div>
+        <div>• Скидання однакових: <b>${rules.multiPlay ? 'Так' : 'Ні'}</b></div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function confirmReturnToMenu() {
+      document.getElementById('confirmExitModal').classList.remove('hidden');
+    }
+
+    function closeConfirmExit() {
+      document.getElementById('confirmExitModal').classList.add('hidden');
+    }
+
+    function returnToMenuDirect() {
+      if (state.botTimer) clearTimeout(state.botTimer);
+      if (onlineUnsubscribe) {
+        onlineUnsubscribe();
+        onlineUnsubscribe = null;
+      }
+      onlineRoomCode = null;
+      isRoomHost = false;
+      hotseatScreenLocked = false;
+
+      document.getElementById('confirmExitModal').classList.add('hidden');
+      document.getElementById('roundResultModal').classList.add('hidden');
+      document.getElementById('suitPickerModal').classList.add('hidden');
+      document.getElementById('hotseatPassModal').classList.add('hidden');
+      document.getElementById('screenOnlineLobby').classList.add('hidden');
+      document.getElementById('screenGame').classList.add('hidden');
+      document.getElementById('btnRulesModalInGame').classList.add('hidden');
+      document.getElementById('btnToMenu').classList.add('hidden');
+      document.getElementById('screenMenu').classList.remove('hidden');
+    }
+
+    // Експорт функцій у глобальний об'єкт window для HTML onclick-атрибутів
+    Object.assign(window, {
+      toggleSound,
+      saveRulesFromUI,
+      applyPreset,
+      selectGameMode,
+      renderHotseatNameInputs,
+      joinOrCreateDiscordChannelRoom,
+      createOnlineRoom,
+      joinOnlineRoom,
+      copyRoomCode,
+      leaveOnlineRoom,
+      lobbyAddBot,
+      lobbyRemoveBot,
+      hostStartOnlineMatch,
+      startLocalOrSoloMatch,
+      startNextRound,
+      confirmHotseatReady,
+      toggleSelectCard,
+      handlePlaySelectedCards,
+      handlePlayerDrawClick,
+      handlePlayerPassClick,
+      confirmSuitChoice,
+      sendQuickEmote,
+      toggleRulesPreviewModal,
+      confirmReturnToMenu,
+      closeConfirmExit,
+      returnToMenuDirect
+    });
+
+    // Ініціалізація при завантаженні сторінки
+    window.onload = async function () {
+      loadRulesToUI();
+      await initDiscordSDK();
+      initFirebase();
+    };
+  </script>
+</body>
+</html>
