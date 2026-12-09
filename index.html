@@ -1261,70 +1261,6 @@
     </div>
   </div>
 
-  <script type="module">
-    /**
-     * ============================================================================
-     * 0. БЕЗПЕЧНА ІНІЦІАЛІЗАЦІЯ DISCORD SDK ТА FIREBASE (З ОБРОБКОЮ CSP)
-     * ============================================================================
-     */
-    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || "ВСТАВТЕ_ВАШ_APPLICATION_ID_ТУТ";
-    let discordSdk = null;
-    let isDiscordActivity = false;
-    let discordChannelRoomCode = null;
-
-    async function initDiscordSDK() {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const hasFrameId = params.has('frame_id');
-        if (!hasFrameId) return;
-
-        isDiscordActivity = true;
-        document.getElementById('discordModeBadge').classList.remove('hidden');
-
-        // Динамічний імпорт, щоб збій завантаження SDK не блокував решту гри
-        const { DiscordSDK } = await import("https://esm.sh/@discord/embedded-app-sdk@1.8.0");
-        discordSdk = new DiscordSDK(DISCORD_CLIENT_ID);
-        await discordSdk.ready();
-
-        document.getElementById('discordQuickJoinBar').classList.remove('hidden');
-
-        if (discordSdk.instanceId) {
-          let hash = 0;
-          for (let i = 0; i < discordSdk.instanceId.length; i++) {
-            hash = ((hash << 5) - hash) + discordSdk.instanceId.charCodeAt(i);
-            hash |= 0;
-          }
-          discordChannelRoomCode = String(1000 + (Math.abs(hash) % 9000));
-        }
-      } catch (err) {
-        console.warn('Discord SDK info:', err);
-      }
-    }
-
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-101-game';
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let firestoreOps = null;
-
-    async function initFirebase() {
-      const statusEl = document.getElementById('onlineStatusBadge');
-      try {
-        if (typeof __firebase_config === 'undefined') {
-          statusEl.textContent = isDiscordActivity
-            ? 'ОНЛАЙН-КІМНАТИ ПОТРЕБУЮТЬ URL MAPPINGS (ДОСТУПНІ БОТИ ТА HOT-SEAT)'
-            : 'МЕРЕЖА: ОФЛАЙН-РЕЖИМ (БОТИ ТА HOT-SEAT ДОСТУПНІ)';
-          statusEl.style.color = '#fbbf24';
-          return;
-        }
-        const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-        const { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-        const fs = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-      } catch (e) {
-        console.warn('Firebase init info:', e);
-      }
-    }
-  </script>
   <script>
     /**
      * ============================================================================
@@ -1345,8 +1281,8 @@
       if (isDiscordActivity) {
         document.getElementById('discordModeBadge')?.classList.remove('hidden');
         document.getElementById('discordQuickJoinBar')?.classList.remove('hidden');
-        statusEl.textContent = 'МЕРЕЖА: ОФЛАЙН-РЕЖИМ (БОТИ ТА HOT-SEAT ДОСТУПНІ)';
-        statusEl.style.color = '#fbbf24';
+        statusEl.textContent = 'DISCORD ACTIVITY: ГОТОВО ДО ГРИ (БОТИ ТА HOT-SEAT)';
+        statusEl.style.color = '#34d399';
       } else {
         statusEl.textContent = 'МЕРЕЖА: ЛОКАЛЬНИЙ РЕЖИМ (БОТИ ТА HOT-SEAT ГОТОВІ)';
         statusEl.style.color = '#34d399';
@@ -1361,6 +1297,18 @@
         isDiscordActivity = true;
         document.getElementById('discordModeBadge')?.classList.remove('hidden');
         document.getElementById('discordQuickJoinBar')?.classList.remove('hidden');
+
+        // Безпечне завантаження SDK лише якщо воно ще не підключене й задано клієнтський ID
+        if (!window.DiscordSDK && DISCORD_CLIENT_ID && !DISCORD_CLIENT_ID.includes('ВСТАВТЕ')) {
+          try {
+            const sdkModule = await import('https://esm.sh/@discord/embedded-app-sdk@1.8.0');
+            if (sdkModule && sdkModule.DiscordSDK) {
+              window.DiscordSDK = sdkModule.DiscordSDK;
+            }
+          } catch (importErr) {
+            console.warn('Discord SDK import skipped:', importErr);
+          }
+        }
 
         if (window.DiscordSDK && DISCORD_CLIENT_ID && !DISCORD_CLIENT_ID.includes('ВСТАВТЕ')) {
           discordSdk = new window.DiscordSDK(DISCORD_CLIENT_ID);
@@ -2056,9 +2004,18 @@
     }
 
     function startLocalOrSoloMatch() {
-      saveRulesFromUI();
-      SoundFX.init();
-      SoundFX.suitOrder();
+      try {
+        saveRulesFromUI();
+      } catch (e) {
+        console.warn('saveRulesFromUI fallback:', e);
+      }
+
+      try {
+        SoundFX.init();
+        SoundFX.suitOrder();
+      } catch (e) {
+        console.warn('SoundFX skipped:', e);
+      }
 
       state.roundNumber = 1;
       state.players = [];
@@ -2110,18 +2067,26 @@
             isBot: true,
             hand: [],
             totalScore: 0,
-            avatarColor: PLAYER_COLORS[i + 1]
+            avatarColor: PLAYER_COLORS[(i + 1) % PLAYER_COLORS.length]
           });
         }
       }
 
-      document.getElementById('screenMenu').classList.add('hidden');
-      document.getElementById('roundResultModal').classList.add('hidden');
-      document.getElementById('screenGame').classList.remove('hidden');
-      document.getElementById('btnRulesModalInGame').classList.remove('hidden');
-      document.getElementById('btnToMenu').classList.remove('hidden');
-      document.getElementById('inGameRoomBadge').classList.add('hidden');
-      document.getElementById('quickEmotesBar').classList.add('hidden');
+      const menuEl = document.getElementById('screenMenu');
+      const resultModalEl = document.getElementById('roundResultModal');
+      const gameEl = document.getElementById('screenGame');
+      const rulesBtnEl = document.getElementById('btnRulesModalInGame');
+      const toMenuBtnEl = document.getElementById('btnToMenu');
+      const roomBadgeEl = document.getElementById('inGameRoomBadge');
+      const emotesBarEl = document.getElementById('quickEmotesBar');
+
+      if (menuEl) menuEl.classList.add('hidden');
+      if (resultModalEl) resultModalEl.classList.add('hidden');
+      if (gameEl) gameEl.classList.remove('hidden');
+      if (rulesBtnEl) rulesBtnEl.classList.remove('hidden');
+      if (toMenuBtnEl) toMenuBtnEl.classList.remove('hidden');
+      if (roomBadgeEl) roomBadgeEl.classList.add('hidden');
+      if (emotesBarEl) emotesBarEl.classList.add('hidden');
 
       startNextRound(true);
     }
