@@ -693,7 +693,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.2</span></h1>
+        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.3</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -1522,8 +1522,137 @@
         SUPABASE_URL &&
         SUPABASE_ANON_KEY &&
         !SUPABASE_URL.includes('ВСТАВТЕ_') &&
-        !SUPABASE_ANON_KEY.includes('ВСТАВТЕ_')
+        !SUPABASE_ANON_KEY.includes('ВСТАВТЕ_') &&
+        /^https?:\/\//i.test(SUPABASE_URL.trim())
       );
+    }
+
+    function formatDbError(err, fallbackMsg) {
+      const rawMsg = (err && (err.message || err.details || err.hint || err.error_description || String(err))) || '';
+      const code = err && err.code ? `[${err.code}] ` : '';
+      let extraHint = '';
+      if (/failed to fetch|networkerror|load failed/i.test(rawMsg)) {
+        extraHint = ` (Запит до ${SUPABASE_URL} заблоковано або немає з'єднання: перевірте Project ID/URL, інтернет, блокувальник реклами або CSP/URL Mappings у Discord)`;
+      }
+      return `${fallbackMsg} ${code}${rawMsg}${extraHint}`.trim();
+    }
+
+    function createSupabaseRestClient(baseUrl, anonKey) {
+      const cleanUrl = String(baseUrl || '').replace(/\/+$/, '');
+      const cleanKey = String(anonKey || '').trim();
+
+      const buildHeaders = (prefer = '') => {
+        const headers = {
+          'apikey': cleanKey,
+          'Authorization': `Bearer ${cleanKey}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        };
+        if (prefer) {
+          headers['Prefer'] = prefer;
+        }
+        return headers;
+      };
+
+      const requestRest = async (method, table, queryString = '', body = null, prefer = '') => {
+        const endpoint = `${cleanUrl}/rest/v1/${table}${queryString ? `?${queryString}` : ''}`;
+        const opts = {
+          method,
+          headers: buildHeaders(prefer)
+        };
+        if (body !== null && body !== undefined) {
+          opts.body = JSON.stringify(body);
+        }
+
+        const resp = await fetch(endpoint, opts);
+        const text = await resp.text();
+        let parsed = null;
+        if (text) {
+          try {
+            parsed = JSON.parse(text);
+          } catch (e) {
+            parsed = text;
+          }
+        }
+
+        if (!resp.ok) {
+          const errObj = new Error(
+            (parsed && (parsed.message || parsed.error || parsed.msg)) ||
+            `HTTP ${resp.status} ${resp.statusText}`
+          );
+          errObj.code = (parsed && parsed.code) || `HTTP_${resp.status}`;
+          errObj.details = parsed && parsed.details ? parsed.details : '';
+          throw errObj;
+        }
+
+        return parsed;
+      };
+
+      return {
+        from(table) {
+          let filters = [];
+          let selectCols = '*';
+          let pendingMutation = null;
+
+          const encodeFilterValue = (val) => encodeURIComponent(String(val));
+
+          const queryBuilder = {
+            select(cols = '*') {
+              selectCols = cols;
+              return queryBuilder;
+            },
+            eq(col, val) {
+              filters.push(`${encodeURIComponent(col)}=eq.${encodeFilterValue(val)}`);
+              return queryBuilder;
+            },
+            insert(payload) {
+              pendingMutation = { type: 'insert', payload };
+              return queryBuilder;
+            },
+            update(payload) {
+              pendingMutation = { type: 'update', payload };
+              return queryBuilder;
+            },
+            async maybeSingle() {
+              const qsParts = [`select=${encodeURIComponent(selectCols)}`, ...filters, 'limit=1'];
+              const rows = await requestRest('GET', table, qsParts.join('&'));
+              const firstRow = Array.isArray(rows) ? (rows[0] || null) : null;
+              return { data: firstRow, error: null };
+            },
+            then(resolve, reject) {
+              const run = async () => {
+                if (pendingMutation && pendingMutation.type === 'insert') {
+                  const data = await requestRest(
+                    'POST',
+                    table,
+                    `select=${encodeURIComponent(selectCols)}`,
+                    pendingMutation.payload,
+                    'return=representation'
+                  );
+                  return { data, error: null };
+                }
+                if (pendingMutation && pendingMutation.type === 'update') {
+                  const qsParts = [`select=${encodeURIComponent(selectCols)}`, ...filters];
+                  const data = await requestRest(
+                    'PATCH',
+                    table,
+                    qsParts.join('&'),
+                    pendingMutation.payload,
+                    'return=representation'
+                  );
+                  return { data, error: null };
+                }
+                const qsParts = [`select=${encodeURIComponent(selectCols)}`, ...filters];
+                const data = await requestRest('GET', table, qsParts.join('&'));
+                return { data, error: null };
+              };
+              return run().then(resolve, reject);
+            }
+          };
+
+          return queryBuilder;
+        }
+      };
     }
 
     async function initSupabase() {
@@ -1531,6 +1660,7 @@
       const statusEl = document.getElementById('onlineStatusBadge');
 
       if (!hasValidSupabaseConfig()) {
+        supabaseClient = null;
         if (statusEl) {
           statusEl.textContent = 'МЕРЕЖА: ВКАЖІТЬ КЛЮЧІ SUPABASE У КОДІ';
           statusEl.style.color = '#fbbf24';
@@ -1539,21 +1669,12 @@
       }
 
       try {
-        if (window.supabase && typeof window.supabase.createClient === 'function') {
-          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        } else if (typeof window.createClient === 'function') {
-          supabaseClient = window.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        } else {
-          supabaseClient = createDirectRestSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        supabaseClient = createSupabaseRestClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        if (statusEl) {
+          statusEl.textContent = 'МЕРЕЖА: SUPABASE REST ГОТОВИЙ';
+          statusEl.style.color = '#34d399';
         }
-
-        if (supabaseClient) {
-          if (statusEl) {
-            statusEl.textContent = 'МЕРЕЖА: SUPABASE ОНЛАЙН';
-            statusEl.style.color = '#34d399';
-          }
-          return true;
-        }
+        return true;
       } catch (err) {
         console.warn('Supabase init error:', err);
       }
@@ -1567,11 +1688,15 @@
 
     async function ensureSupabaseReady() {
       if (!currentUser) currentUser = { uid: getClientUid() };
+      if (!hasValidSupabaseConfig()) {
+        showOnlineError('Не заповнені SUPABASE_PROJECT_ID / SUPABASE_URL або SUPABASE_ANON_KEY у коді гри.');
+        return false;
+      }
       if (!supabaseClient) {
         await initSupabase();
       }
       if (!supabaseClient) {
-        showOnlineError('Не вдалося підключитися до Supabase. Перевірте SUPABASE_URL, SUPABASE_ANON_KEY та доступ мережі/Discord.');
+        showOnlineError('Не вдалося ініціалізувати клієнт Supabase.');
         return false;
       }
       return true;
