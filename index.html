@@ -939,395 +939,409 @@
         </div>
 
         <div class="rule-row">
-          <label>Штраф Пікової загрози:</label>
-          <select id="cfgSpadeDraw" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="4" selected>+4 карти</option>
-            <option value="5">+5 карт</option>
-          </select>
-        </div>
-
-        <div class="rule-row">
-          <label>Пікова загроза — пропуск ходу:</label>
-          <select id="cfgSpadeSkip" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="true" selected>Так (бере і пропускає)</option>
-            <option value="false">Ні (бере і ходить)</option>
-          </select>
-        </div>
-
-        <div class="rule-row">
-          <label>Туз (A):</label>
-          <select id="cfgAceSkip" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="true" selected>Пропуск ходу</option>
-            <option value="false">Звичайна карта</option>
-          </select>
-        </div>
+        <label>Штраф Пікової загрози:</label>
+        <select id="cfgSpadeDraw" onchange="saveRulesFromUI()" class="pixel-select">
+          <option value="4" selected>+4 карти</option>
+          <option value="5">+5 карт</option>
+        </select>
       </div>
-
-      <!-- Блок 4: Підрахунок очок та бонуси -->
-      <div class="pixel-box panel-pad">
-        <h3 class="section-title-purple">4. ПІДРАХУНОК ОЧОК</h3>
-
-        <div class="rule-row">
-          <label>Фініш на карту замовлення:</label>
-          <select id="cfgWildFinishBonus" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="20" selected>-20 очок (за 1 карту)</option>
-            <option value="40">-40 очок (за 1 карту)</option>
-            <option value="0">0 (не віднімається)</option>
-          </select>
-        </div>
-
-        <div class="rule-row">
-          <label>Множити бонус за комбо:</label>
-          <select id="cfgWildBonusPerCard" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="true" selected>Так (-20/-40 × N карт)</option>
-            <option value="false">Ні (фіксовано за хід)</option>
-          </select>
-        </div>
-
-        <div class="rule-row">
-          <label>Очки за 6, 7, 8 на руках:</label>
-          <select id="cfgLowCardsPoints" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="face" selected>За номіналом (6, 7, 8)</option>
-            <option value="zero">0 очок</option>
-          </select>
-        </div>
-
-        <div class="rule-note-box">
-          <div style="color: #fbbf24; margin-bottom: 4px;">БОНУС ЗА ФІНІШ СПЕЦКАРТАМИ:</div>
-          • Якщо в кінці покласти 2 карти замовлення поспіль — відніметься <b>-40</b> (або <b>-80</b>) очок!
-        </div>
-      </div>
-
     </div>
 
-    <!-- Кнопка старту для Соло / Hot-Seat -->
-    <div id="startSoloHotseatWrap" class="start-btn-wrap">
-      <button type="button" onclick="window.startLocalOrSoloMatch()" class="pixel-btn bg-amber-400" style="font-size: 13px; padding: 14px 28px; letter-spacing: 1px;">
-        ► ПОЧАТИ ГРУ ◄
+    <div class="start-btn-wrap" id="startSoloHotseatWrap">
+      <button type="button" onclick="startLocalOrSoloMatch()" class="pixel-btn bg-emerald-500" style="font-size: 12px; padding: 14px 28px;">
+        ► ПОЧАТИ ГРУ
       </button>
     </div>
   </main>
 
-  <!-- ЕКРАН 1.5: ОНЛАЙН ЛОБІ ОЧІКУВАННЯ КІМНАТИ -->
-  <section id="screenOnlineLobby" class="hidden lobby-container">
-    <div class="pixel-box-gold panel-pad" style="padding: 20px;">
-      <div class="section-header-row">
-        <div>
-          <h2 class="section-title-gold">ОНЛАЙН КІМНАТА</h2>
-          <p style="margin: 4px 0 0 0; font-size: 8px; color: #d6d3d1;">Поділіться кодом кімнати з друзями (до 4 гравців)</p>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px; background: #020617; border: 2px solid #fbbf24; padding: 8px 10px;">
-          <span style="font-size: 8px; color: #94a3b8;">КОД:</span>
-          <span id="lobbyRoomCodeDisplay" style="font-size: 14px; color: #fcd34d; letter-spacing: 2px;">----</span>
-          <button onclick="copyRoomCode()" class="pixel-btn bg-slate-700" style="font-size: 8px; padding: 4px 6px;">КОПІЯ</button>
-        </div>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        <div style="font-size: 9px; color: #7dd3fc;">УЧАСНИКИ В КІМНАТІ (<span id="lobbyPlayersCount">1</span>/4):</div>
-        <div id="lobbyPlayersList" class="modes-grid"></div>
-      </div>
-
-      <div id="lobbyHostControls" class="hidden" style="background: rgba(15, 23, 42, 0.9); border: 2px solid #334155; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
-        <span style="font-size: 8px; color: #cbd5e1;">Додати або прибрати ШІ-бота:</span>
-        <div style="display: flex; gap: 8px;">
-          <button onclick="lobbyAddBot()" class="pixel-btn bg-sky-600" style="font-size: 8px; padding: 6px 10px;">+ ДОДАТИ БОТА</button>
-          <button onclick="lobbyRemoveBot()" class="pixel-btn bg-slate-700" style="font-size: 8px; padding: 6px 10px;">- ПРИБРАТИ БОТА</button>
-        </div>
-      </div>
-
-      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px;">
-        <button onclick="leaveOnlineRoom()" class="pixel-btn bg-rose-700" style="font-size: 9px; padding: 10px 14px;">
-          ◄ ПОКИНУТИ КІМНАТУ
-        </button>
-        <button id="btnLobbyStartMatch" onclick="hostStartOnlineMatch()" class="hidden pixel-btn bg-emerald-500" style="font-size: 10px; padding: 10px 18px;">
-          ► РОЗПОЧАТИ МАТЧ ◄
-        </button>
-        <div id="lobbyWaitingText" style="font-size: 8px; color: #fcd34d;">
-          Очікування запуску гри хостом...
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ЕКРАН 2: ІГРОВИЙ СТІЛ -->
-  <section id="screenGame" class="hidden game-container">
-
-    <!-- Зона суперників (зверху) -->
-    <div id="botsArea" class="bots-area"></div>
-
-    <!-- Центральний стіл: Колода, Скидання, Індикатори та Лог -->
-    <div class="center-table-area">
-
-      <!-- Панель статусу та підказок -->
-      <div class="pixel-box status-panel">
-        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 8px; color: #94a3b8; border-bottom: 2px solid #334155; padding-bottom: 6px;">
-          <span>РАУНД #<span id="lblRoundNum">1</span></span>
-          <span>ЛІМІТ: <span id="lblScoreLimit">101</span></span>
-        </div>
-
-        <div id="turnBanner" style="font-size: 9px; color: #fcd34d; line-height: 1.45; min-height: 28px;">
-          Ваш хід! Оберіть карту.
-        </div>
-
-        <div id="penaltyBanner" class="hidden" style="background: #4c0519; border: 2px solid #f43f5e; padding: 6px 8px; font-size: 9px; color: #fda4af;">
-          ШТРАФ: +0 КАРТ!
-        </div>
-
-        <div id="coverSixBanner" class="hidden" style="background: #451a03; border: 2px solid #fbbf24; padding: 6px 8px; font-size: 8px; color: #fcd34d;">
-          ОБОВ'ЯЗКОВО НАКРИТИ 6!
-        </div>
-      </div>
-
-      <!-- Колода та Стос скидання -->
-      <div class="piles-wrapper">
-        <!-- Колода добору -->
-        <div class="pile-col">
-          <div id="deckPile" onclick="handlePlayerDrawClick()" class="playing-card card-back" style="cursor: pointer; display: flex; align-items: center; justify-content: center;">
-            <span id="lblDeckCount" style="background: rgba(0,0,0,0.85); color: #fcd34d; font-size: 9px; padding: 4px 6px; border: 1px solid #fbbf24;">
-              36
-            </span>
-          </div>
-          <span style="font-size: 8px; color: #cbd5e1;">КОЛОДА</span>
-        </div>
-
-        <!-- Стос скидання (Відбій) -->
-        <div class="pile-col">
-          <div id="discardPile" class="playing-card" style="display: flex; align-items: center; justify-content: center;"></div>
-          <span style="font-size: 8px; color: #cbd5e1;">ВІДБІЙ</span>
-
-          <!-- Індикатор замовленої масті -->
-          <div id="orderedSuitBadge" class="hidden" style="position: absolute; top: -10px; right: -16px; background: #020617; border: 2px solid #fbbf24; padding: 3px 6px; font-size: 9px; box-shadow: 2px 2px 0 #000;">
-            МАСТЬ: <span id="orderedSuitSymbol" style="font-size: 13px;">♠</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Лог останніх дій + швидкий онлайн-чат/емоції -->
-      <div class="pixel-box log-panel">
-        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #334155; padding-bottom: 4px;">
-          <span style="font-size: 8px; color: #fbbf24;">ЖУРНАЛ ТА ЕМОЦІЇ</span>
-          <span id="inGameRoomBadge" class="hidden" style="font-size: 8px; color: #38bdf8;">КІМНАТА: ----</span>
-        </div>
-        <div id="gameLogList" class="log-list">
-          <div>• Партія розпочалась!</div>
-        </div>
-        <div id="quickEmotesBar" class="hidden emotes-row">
-          <button onclick="sendQuickEmote('ПРИВІТ!')" class="pixel-btn bg-slate-800" style="font-size: 7px; color: #fcd34d; padding: 4px; flex: 1;">ПРИВІТ</button>
-          <button onclick="sendQuickEmote('НУ ДАВАЙ!')" class="pixel-btn bg-slate-800" style="font-size: 7px; color: #7dd3fc; padding: 4px; flex: 1;">ДАВАЙ!</button>
-          <button onclick="sendQuickEmote('ОЙ-ОЙ!')" class="pixel-btn bg-slate-800" style="font-size: 7px; color: #fb7185; padding: 4px; flex: 1;">ОЙ-ОЙ</button>
-          <button onclick="sendQuickEmote('ГГ!')" class="pixel-btn bg-slate-800" style="font-size: 7px; color: #34d399; padding: 4px; flex: 1;">ГГ!</button>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Зона гравця (знизу) -->
-    <div id="playerZone" class="pixel-box player-zone">
-      <div class="player-header-row">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div id="playerAvatar" style="width: 30px; height: 30px; background: #10b981; border: 2px solid #000; display: flex; align-items: center; justify-content: center; color: #000; font-size: 10px; font-weight: bold;">
-            ВИ
-          </div>
-          <div>
-            <div style="font-size: 10px; color: #fff; display: flex; align-items: center; gap: 8px;">
-              <span id="lblLocalPlayerName">ГРАВЕЦЬ</span>
-              <span id="playerActiveTag" style="background: #fbbf24; color: #000; padding: 2px 6px; font-size: 8px;">ВАШ ХІД</span>
-            </div>
-            <div style="font-size: 8px; color: #fcd34d; margin-top: 4px;">
-              РАХУНОК: <span id="lblPlayerScore">0</span> / <span id="lblPlayerLimit">101</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Кнопки дій гравця -->
-        <div class="player-actions-row">
-          <button id="btnPlaySelected" onclick="handlePlaySelectedCards()" class="hidden pixel-btn bg-emerald-500" style="font-size: 9px; padding: 8px 12px;">
-            ПОКЛАСТИ (<span id="lblSelectedCount">0</span>)
-          </button>
-          <button id="btnDrawCard" onclick="handlePlayerDrawClick()" class="pixel-btn bg-sky-500" style="font-size: 9px; padding: 8px 12px;">
-            ВЗЯТИ КАРТУ
-          </button>
-          <button id="btnPassTurn" onclick="handlePlayerPassClick()" class="hidden pixel-btn bg-amber-400" style="font-size: 9px; padding: 8px 12px;">
-            ПАС
-          </button>
-        </div>
-      </div>
-
-      <!-- Карти в руці гравця -->
-      <div id="playerHand" class="player-hand-row"></div>
-    </div>
-
-  </section>
-
-  <!-- МОДАЛЬНЕ ВІКНО ВИБОРУ МАСТІ (ДЛЯ СПЕЦКАРТИ ЗАМОВЛЕННЯ) -->
-  <div id="suitPickerModal" class="hidden modal-backdrop">
-    <div class="pixel-box-gold modal-card" style="text-align: center;">
-      <h3 style="margin: 0; font-size: 12px; color: #fcd34d;">ЗАМОВТЕ НОВУ МАСТЬ</h3>
-      <p style="margin: 0; font-size: 8px; color: #d6d3d1; line-height: 1.5;">Оберіть масть, якою має ходити наступний гравець:</p>
-      <div class="suit-grid">
-        <button onclick="confirmSuitChoice('S')" class="pixel-btn" style="background: #f1f5f9; color: #020617; padding: 12px; flex-direction: column; gap: 4px;">
-          <span style="font-size: 18px;">♠</span>
-          <span style="font-size: 9px;">ПІКА</span>
-        </button>
-        <button onclick="confirmSuitChoice('C')" class="pixel-btn" style="background: #f1f5f9; color: #020617; padding: 12px; flex-direction: column; gap: 4px;">
-          <span style="font-size: 18px;">♣</span>
-          <span style="font-size: 9px;">ТРЕФА</span>
-        </button>
-        <button onclick="confirmSuitChoice('H')" class="pixel-btn" style="background: #f1f5f9; color: #e11d48; padding: 12px; flex-direction: column; gap: 4px;">
-          <span style="font-size: 18px;">♥</span>
-          <span style="font-size: 9px;">ЧИРВА</span>
-        </button>
-        <button onclick="confirmSuitChoice('D')" class="pixel-btn" style="background: #f1f5f9; color: #e11d48; padding: 12px; flex-direction: column; gap: 4px;">
-          <span style="font-size: 18px;">♦</span>
-          <span style="font-size: 9px;">БУБНА</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНЕ ВІКНО РЕЗУЛЬТАТІВ РАУНДУ / МАТЧУ -->
-  <div id="roundResultModal" class="hidden modal-backdrop">
-    <div class="pixel-box modal-card-lg">
-      <h3 id="resultModalTitle" style="margin: 0; font-size: 13px; color: #fbbf24; text-align: center;">РАУНД ЗАВЕРШЕНО!</h3>
-      <p id="resultModalSubtitle" style="margin: 0; font-size: 9px; color: #cbd5e1; text-align: center; line-height: 1.5;"></p>
-
-      <div style="background: #020617; border: 2px solid #334155; padding: 10px; overflow-x: auto;">
-        <table class="result-table">
-          <thead>
-            <tr>
-              <th>ГРАВЕЦЬ</th>
-              <th>КАРТИ</th>
-              <th>+ОЧКИ</th>
-              <th>ВСЬОГО</th>
-            </tr>
-          </thead>
-          <tbody id="resultTableBody"></tbody>
-        </table>
-      </div>
-
-      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 4px;">
-        <button id="btnNextRound" onclick="startNextRound()" class="pixel-btn bg-emerald-500" style="font-size: 10px; padding: 10px 16px;">
-          НАСТУПНИЙ РАУНД ►
-        </button>
-        <button id="btnRestartMatch" onclick="startLocalOrSoloMatch()" class="hidden pixel-btn bg-amber-400" style="font-size: 10px; padding: 10px 16px;">
-          НОВА ГРА
-        </button>
-        <button onclick="returnToMenuDirect()" class="pixel-btn bg-slate-600" style="font-size: 10px; padding: 10px 14px;">
-          В МЕНЮ
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕГЛЯДУ АКТИВНИХ ПРАВИЛ ПІД ЧАС ГРИ -->
-  <div id="activeRulesModal" class="hidden modal-backdrop">
-    <div class="pixel-box modal-card">
-      <div class="section-header-row">
-        <h3 style="margin: 0; font-size: 10px; color: #38bdf8;">АКТИВНІ ПРАВИЛА ПАРТІЇ</h3>
-        <button onclick="toggleRulesPreviewModal(false)" class="pixel-btn bg-rose-600" style="font-size: 8px; padding: 4px 8px;">X</button>
-      </div>
-      <div id="activeRulesSummary" style="font-size: 8px; color: #e2e8f0; line-height: 1.75; display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto;"></div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕДАЧІ ПРИСТРОЮ (ДЛЯ ЛОКАЛЬНОЇ ГРИ HOT-SEAT) -->
-  <div id="hotseatPassModal" class="hidden modal-backdrop" style="background: rgba(2, 6, 23, 0.96);">
-    <div class="pixel-box-gold modal-card" style="text-align: center;">
-      <div style="font-size: 10px; color: #fbbf24;">ПЕРЕДАЙТЕ ПРИСТРІЙ</div>
-      <div id="hotseatNextPlayerName" style="font-size: 15px; color: #34d399; padding: 6px 0;">ГРАВЕЦЬ 2</div>
-      <p style="margin: 0; font-size: 8px; color: #d6d3d1; line-height: 1.55;">
-        Щоб суперники не підглядали ваші карти, натисніть кнопку нижче, коли будете готові зробити хід.
-      </p>
-      <button onclick="confirmHotseatReady()" class="pixel-btn bg-emerald-500" style="font-size: 10px; padding: 12px 16px;">
-        Я ГОТОВИЙ — ПОКАЗАТИ КАРТИ
-      </button>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНЕ ВІКНО ПІДТВЕРДЖЕННЯ ВИХОДУ В МЕНЮ -->
-  <div id="confirmExitModal" class="hidden modal-backdrop">
-    <div class="pixel-box modal-card" style="max-width: 360px; text-align: center;">
-      <h3 style="margin: 0; font-size: 11px; color: #fb7185;">ВИЙТИ В МЕНЮ?</h3>
-      <p style="margin: 0; font-size: 8px; color: #cbd5e1; line-height: 1.5;">Поточний прогрес партії буде втрачено.</p>
-      <div style="display: flex; justify-content: center; gap: 10px;">
-        <button onclick="returnToMenuDirect()" class="pixel-btn bg-rose-600" style="font-size: 9px; padding: 9px 14px;">
-          ТАК, ВИЙТИ
-        </button>
-        <button onclick="closeConfirmExit()" class="pixel-btn bg-slate-600" style="font-size: 9px; padding: 9px 14px;">
-          СКАСУВАТИ
-        </button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    /**
-     * ============================================================================
-     * 0. СТАТУС МЕРЕЖІ ТА БЕЗПЕЧНА ІНІЦІАЛІЗАЦІЯ DISCORD ACTIVITY
-     * ============================================================================
-     */
-    const DISCORD_CLIENT_ID = window.DISCORD_CLIENT_ID || "ВСТАВТЕ_ВАШ_APPLICATION_ID_ТУТ";
-    let discordSdk = null;
-    let isDiscordActivity = false;
-    let discordChannelRoomCode = null;
+    let onlineRoomCode = null;
+    let isRoomHost = false;
+    let onlineUnsubscribe = null;
+    let myOnlinePlayerIndex = 0;
+    let gameMode = 'solo';
+    let hotseatScreenLocked = false;
 
-    function updateNetworkStatusLabel() {
-      const statusEl = document.getElementById('onlineStatusBadge');
-      if (!statusEl) return;
-      const params = new URLSearchParams(window.location.search);
-      isDiscordActivity = params.has('frame_id');
+    const SUITS = {
+      S: { symbol: '♠', name: 'Піка', color: '#0f172a' },
+      C: { symbol: '♣', name: 'Трефа', color: '#0f172a' },
+      H: { symbol: '♥', name: 'Чирва', color: '#e11d48' },
+      D: { symbol: '♦', name: 'Бубна', color: '#e11d48' }
+    };
 
-      if (isDiscordActivity) {
-        document.getElementById('discordModeBadge')?.classList.remove('hidden');
-        document.getElementById('discordQuickJoinBar')?.classList.remove('hidden');
-        statusEl.textContent = 'DISCORD ACTIVITY: ГОТОВО ДО ГРИ (БОТИ ТА HOT-SEAT)';
-        statusEl.style.color = '#34d399';
-      } else {
-        statusEl.textContent = 'МЕРЕЖА: ЛОКАЛЬНИЙ РЕЖИМ (БОТИ ТА HOT-SEAT ГОТОВІ)';
-        statusEl.style.color = '#34d399';
+    const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    const RANK_LABELS = {
+      '6': '6',
+      '7': '7',
+      '8': '8',
+      '9': '9',
+      '10': '10',
+      'J': 'В',
+      'Q': 'Д',
+      'K': 'К',
+      'A': 'Т'
+    };
+
+    const POINTS_MAP = {
+      '6': 6,
+      '7': 7,
+      '8': 8,
+      '9': 9,
+      '10': 10,
+      'J': 2,
+      'Q': 3,
+      'K': 4,
+      'A': 11
+    };
+
+    const DEFAULT_RULES = {
+      botCount: 2,
+      initialCards: 4,
+      scoreLimit: 101,
+      exactReset: true,
+      multiPlay: true,
+      sixRule: 'cover',
+      sevenDraw: 2,
+      sevenSkip: true,
+      eightDraw: 1,
+      eightSkip: true,
+      stackDraw: true,
+      wildRank: 'Q',
+      spadeThreat: 'K',
+      spadeDraw: 4,
+      spadeSkip: true,
+      aceSkip: true,
+      wildFinishBonus: 20,
+      wildBonusPerCard: true,
+      lowCardsPoints: 'face'
+    };
+
+    const PRESETS = {
+      classic: {
+        ...DEFAULT_RULES,
+        scoreLimit: 101,
+        exactReset: true,
+        multiPlay: true,
+        sixRule: 'cover',
+        sevenDraw: 2,
+        sevenSkip: true,
+        eightDraw: 1,
+        eightSkip: true,
+        stackDraw: true,
+        wildRank: 'Q',
+        spadeThreat: 'K',
+        spadeDraw: 4,
+        spadeSkip: true,
+        aceSkip: true,
+        wildFinishBonus: 20,
+        wildBonusPerCard: true,
+        lowCardsPoints: 'face'
+      },
+      hardcore: {
+        ...DEFAULT_RULES,
+        scoreLimit: 101,
+        exactReset: false,
+        multiPlay: true,
+        sixRule: 'cover',
+        sevenDraw: 2,
+        sevenSkip: true,
+        eightDraw: 2,
+        eightSkip: true,
+        stackDraw: true,
+        wildRank: 'Q',
+        spadeThreat: 'K',
+        spadeDraw: 5,
+        spadeSkip: true,
+        aceSkip: true,
+        wildFinishBonus: 0,
+        wildBonusPerCard: false,
+        lowCardsPoints: 'face'
+      },
+      chaos: {
+        ...DEFAULT_RULES,
+        scoreLimit: 150,
+        exactReset: true,
+        multiPlay: true,
+        sixRule: 'cover',
+        sevenDraw: 2,
+        sevenSkip: true,
+        eightDraw: 2,
+        eightSkip: false,
+        stackDraw: true,
+        wildRank: 'J',
+        spadeThreat: 'Q',
+        spadeDraw: 5,
+        spadeSkip: true,
+        aceSkip: true,
+        wildFinishBonus: 40,
+        wildBonusPerCard: true,
+        lowCardsPoints: 'zero'
+      }
+    };
+
+    const BOT_NAMES = ['БОТ МАКС', 'БОТ ЛІНА', 'БОТ РЕКС'];
+    const PLAYER_COLORS = ['#10b981', '#38bdf8', '#f59e0b', '#ec4899'];
+
+    let rules = { ...DEFAULT_RULES };
+    let soundEnabled = true;
+
+    const SoundFX = {
+      ctx: null,
+      init() {
+        try {
+          if (!this.ctx && typeof window !== 'undefined') {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (e) {}
+      },
+      tone(freq, duration = 0.08, type = 'square', gainVal = 0.04) {
+        if (!soundEnabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      },
+      cardPlay() {
+        this.tone(440, 0.07, 'square', 0.04);
+      },
+      cardDraw() {
+        this.tone(290, 0.07, 'triangle', 0.04);
+      },
+      suitOrder() {
+        this.tone(587, 0.09, 'square', 0.04);
+      },
+      penalty() {
+        this.tone(160, 0.16, 'sawtooth', 0.05);
+      }
+    };
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btnSoundToggle');
+      if (btn) {
+        btn.textContent = soundEnabled ? 'ЗВУК: ВКЛ' : 'ЗВУК: ВИМК';
+      }
+      if (soundEnabled) {
+        SoundFX.init();
+        SoundFX.cardPlay();
       }
     }
 
-    async function initDiscordSDK() {
+    let state = {
+      roundNumber: 1,
+      players: [],
+      deck: [],
+      discard: [],
+      logs: [],
+      currentTurn: 0,
+      orderedSuit: null,
+      pendingDraw: 0,
+      pendingSkipAfterDraw: false,
+      pendingDrawType: null,
+      mustCoverSix: false,
+      hasDrawnThisTurn: false,
+      selectedCardIds: [],
+      isRoundOver: false,
+      matchOver: false,
+      botTimer: null,
+      pendingWildPlayerIndex: null,
+      roundSummaryRows: [],
+      roundSummaryTitle: '',
+      roundSummarySubtitle: ''
+    };
+
+    function getCardPoints(card) {
+      if (!card) return 0;
+      if (rules.lowCardsPoints === 'zero' && ['6', '7', '8'].includes(card.rank)) {
+        return 0;
+      }
+      return POINTS_MAP[card.rank] || 0;
+    }
+
+    function renderCardHTML(card, opts = {}) {
+      if (!card) return '';
+      const suitInfo = SUITS[card.suit] || SUITS.S;
+      const rankLabel = RANK_LABELS[card.rank] || card.rank;
+      const classes = ['playing-card'];
+      if (opts.playable) classes.push('playable');
+      if (opts.selected) classes.push('selected');
+      if (opts.disabled) classes.push('disabled-card');
+
+      let badge = '';
+      if (isSpadeThreatCard(card)) {
+        badge = `<div class="card-badge-tag">+${rules.spadeDraw}♠</div>`;
+      } else if (isWildCard(card)) {
+        badge = `<div class="card-badge-tag">МАСТЬ</div>`;
+      } else if (card.rank === '6' && rules.sixRule === 'cover') {
+        badge = `<div class="card-badge-tag">НАКРИЙ</div>`;
+      } else if (card.rank === '7' && rules.sevenDraw > 0) {
+        badge = `<div class="card-badge-tag">+${rules.sevenDraw}</div>`;
+      } else if (card.rank === '8' && rules.eightDraw > 0) {
+        badge = `<div class="card-badge-tag">+${rules.eightDraw}</div>`;
+      } else if (card.rank === 'A' && rules.aceSkip) {
+        badge = `<div class="card-badge-tag">ПРОПУСК</div>`;
+      }
+
+      const clickAttr = opts.onclick ? ` onclick="${opts.onclick}"` : '';
+      return `
+        <div class="${classes.join(' ')}" style="color: ${suitInfo.color};"${clickAttr}>
+          <div class="card-corner-tl">
+            <span>${rankLabel}</span>
+            <span>${suitInfo.symbol}</span>
+          </div>
+          <div class="card-center-suit">${suitInfo.symbol}</div>
+          <div class="card-corner-br">${rankLabel}</div>
+          ${badge}
+        </div>
+      `;
+    }
+
+    function saveRulesFromUI() {
+      const getVal = (id, fallback) => {
+        const el = document.getElementById(id);
+        return el ? el.value : fallback;
+      };
+      rules = {
+        botCount: parseInt(getVal('cfgBotCount', '2'), 10),
+        initialCards: parseInt(getVal('cfgInitialCards', '4'), 10),
+        scoreLimit: parseInt(getVal('cfgScoreLimit', '101'), 10),
+        exactReset: getVal('cfgExactReset', 'true') === 'true',
+        multiPlay: getVal('cfgMultiPlay', 'true') === 'true',
+        sixRule: getVal('cfgSixRule', 'cover'),
+        sevenDraw: parseInt(getVal('cfgSevenDraw', '2'), 10),
+        sevenSkip: getVal('cfgSevenSkip', 'true') === 'true',
+        eightDraw: parseInt(getVal('cfgEightDraw', '1'), 10),
+        eightSkip: getVal('cfgEightSkip', 'true') === 'true',
+        stackDraw: getVal('cfgStackDraw', 'true') === 'true',
+        wildRank: getVal('cfgWildRank', 'Q'),
+        spadeThreat: getVal('cfgSpadeThreat', 'K'),
+        spadeDraw: parseInt(getVal('cfgSpadeDraw', '4'), 10),
+        spadeSkip: getVal('cfgSpadeSkip', 'true') === 'true',
+        aceSkip: getVal('cfgAceSkip', 'true') === 'true',
+        wildFinishBonus: parseInt(getVal('cfgWildFinishBonus', '20'), 10),
+        wildBonusPerCard: getVal('cfgWildBonusPerCard', 'true') === 'true',
+        lowCardsPoints: getVal('cfgLowCardsPoints', 'face')
+      };
       try {
-        const params = new URLSearchParams(window.location.search);
-        if (!params.has('frame_id')) return;
+        localStorage.setItem('pixel_101_rules', JSON.stringify(rules));
+      } catch (e) {}
+    }
 
-        isDiscordActivity = true;
-        document.getElementById('discordModeBadge')?.classList.remove('hidden');
-        document.getElementById('discordQuickJoinBar')?.classList.remove('hidden');
-
-        // Безпечне завантаження SDK лише якщо воно ще не підключене й задано клієнтський ID
-        if (!window.DiscordSDK && DISCORD_CLIENT_ID && !DISCORD_CLIENT_ID.includes('ВСТАВТЕ')) {
-          try {
-            const sdkModule = await import('https://esm.sh/@discord/embedded-app-sdk@1.8.0');
-            if (sdkModule && sdkModule.DiscordSDK) {
-              window.DiscordSDK = sdkModule.DiscordSDK;
-            }
-          } catch (importErr) {
-            console.warn('Discord SDK import skipped:', importErr);
-          }
+    function loadRulesToUI() {
+      try {
+        const saved = localStorage.getItem('pixel_101_rules');
+        if (saved) {
+          rules = { ...DEFAULT_RULES, ...JSON.parse(saved) };
         }
+      } catch (e) {}
 
-        if (window.DiscordSDK && DISCORD_CLIENT_ID && !DISCORD_CLIENT_ID.includes('ВСТАВТЕ')) {
-          discordSdk = new window.DiscordSDK(DISCORD_CLIENT_ID);
-          await discordSdk.ready();
-          if (discordSdk.instanceId) {
-            let hash = 0;
-            for (let i = 0; i < discordSdk.instanceId.length; i++) {
-              hash = ((hash << 5) - hash) + discordSdk.instanceId.charCodeAt(i);
-              hash |= 0;
-            }
-            discordChannelRoomCode = String(1000 + (Math.abs(hash) % 9000));
-          }
-        }
-      } catch (err) {
-        console.warn('Discord SDK info:', err);
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(val);
+      };
+
+      setVal('cfgBotCount', rules.botCount);
+      setVal('cfgInitialCards', rules.initialCards);
+      setVal('cfgScoreLimit', rules.scoreLimit);
+      setVal('cfgExactReset', rules.exactReset);
+      setVal('cfgMultiPlay', rules.multiPlay);
+      setVal('cfgSixRule', rules.sixRule);
+      setVal('cfgSevenDraw', rules.sevenDraw);
+      setVal('cfgSevenSkip', rules.sevenSkip);
+      setVal('cfgEightDraw', rules.eightDraw);
+      setVal('cfgEightSkip', rules.eightSkip);
+      setVal('cfgStackDraw', rules.stackDraw);
+      setVal('cfgWildRank', rules.wildRank);
+      setVal('cfgSpadeThreat', rules.spadeThreat);
+      setVal('cfgSpadeDraw', rules.spadeDraw);
+      setVal('cfgSpadeSkip', rules.spadeSkip);
+      setVal('cfgAceSkip', rules.aceSkip);
+      setVal('cfgWildFinishBonus', rules.wildFinishBonus);
+      setVal('cfgWildBonusPerCard', rules.wildBonusPerCard);
+      setVal('cfgLowCardsPoints', rules.lowCardsPoints);
+    }
+
+    function applyPreset(presetKey) {
+      const chosen = PRESETS[presetKey];
+      if (!chosen) return;
+      rules = { ...chosen };
+      try {
+        localStorage.setItem('pixel_101_rules', JSON.stringify(rules));
+      } catch (e) {}
+      loadRulesToUI();
+      SoundFX.suitOrder();
+    }
+
+    function selectGameMode(mode) {
+      gameMode = mode;
+
+      const btnSolo = document.getElementById('modeBtnSolo');
+      const btnOnline = document.getElementById('modeBtnOnline');
+      const btnHotseat = document.getElementById('modeBtnHotseat');
+
+      [btnSolo, btnOnline, btnHotseat].forEach(btn => {
+        if (btn) btn.classList.remove('ring-selected');
+      });
+
+      const panelOnline = document.getElementById('panelOnlineSetup');
+      const panelHotseat = document.getElementById('panelHotseatSetup');
+      const rowSoloBots = document.getElementById('rowSoloBotCount');
+      const startWrap = document.getElementById('startSoloHotseatWrap');
+
+      if (mode === 'online') {
+        if (btnOnline) btnOnline.classList.add('ring-selected');
+        if (panelOnline) panelOnline.classList.remove('hidden');
+        if (panelHotseat) panelHotseat.classList.add('hidden');
+        if (rowSoloBots) rowSoloBots.classList.add('hidden');
+        if (startWrap) startWrap.classList.add('hidden');
+      } else if (mode === 'hotseat') {
+        if (btnHotseat) btnHotseat.classList.add('ring-selected');
+        if (panelOnline) panelOnline.classList.add('hidden');
+        if (panelHotseat) panelHotseat.classList.remove('hidden');
+        if (rowSoloBots) rowSoloBots.classList.remove('hidden');
+        if (startWrap) startWrap.classList.remove('hidden');
+        renderHotseatNameInputs();
+      } else {
+        gameMode = 'solo';
+        if (btnSolo) btnSolo.classList.add('ring-selected');
+        if (panelOnline) panelOnline.classList.add('hidden');
+        if (panelHotseat) panelHotseat.classList.add('hidden');
+        if (rowSoloBots) rowSoloBots.classList.remove('hidden');
+        if (startWrap) startWrap.classList.remove('hidden');
+      }
+
+      SoundFX.cardPlay();
+    }
+
+    async function sendQuickEmote(emoteText) {
+      const pIdx = getControlledPlayerIndex();
+      const player = state.players[pIdx];
+      const senderName = player ? player.name : 'ГРАВЕЦЬ';
+      addLog(`${senderName}: ${emoteText}`);
+      SoundFX.cardPlay();
+      if (gameMode === 'online') {
+        await pushOnlineState();
       }
     }
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-101-game';
+    const SUPABASE_PROJECT_ID = window.SUPABASE_PROJECT_ID || 'nselrbyvbpnthikqyadx';
     const SUPABASE_URL = window.SUPABASE_URL || 'https://nselrbyvbpnthikqyadx.supabase.co/rest/v1/';
     const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || 'sb_publishable__7x5SCdhz1lou_XrbGwRVg_Nw2BaePU';
 
@@ -1744,73 +1758,6 @@
 
       // Резервне опитування кожні 2 сек для надійності в проксі/обмежених мережах
       onlinePollTimer = setInterval(fetchLatest, 2000);
-    }
-
-    async function joinOnlineRoom() {
-      showOnlineError('Онлайн-кімнати тимчасово вимкнені (немає підключеного сервера). Оберіть «1. Проти ботів» або «3. На одному екрані».');
-    }
-
-    async function joinOnlineRoom() {
-      showOnlineError('Онлайн-кімнати недоступні без підключеної бази даних. Оберіть «1. Проти ботів» або «3. На одному екрані».');
-    }
-
-    function subscribeToOnlineRoom(code) {
-      if (onlineUnsubscribe) onlineUnsubscribe();
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-
-      document.getElementById('screenMenu').classList.add('hidden');
-      document.getElementById('screenOnlineLobby').classList.remove('hidden');
-      document.getElementById('lobbyRoomCodeDisplay').textContent = code;
-
-      onlineUnsubscribe = firestoreOps.onSnapshot(roomRef, (snap) => {
-        if (!snap.exists()) {
-          returnToMenuDirect();
-          return;
-        }
-        const data = snap.data();
-        isRoomHost = (data.hostUid === currentUser?.uid);
-        rules = { ...DEFAULT_RULES, ...data.rules };
-
-        if (data.status === 'lobby') {
-          renderOnlineLobby(data);
-        } else if (data.status === 'playing' && data.gameState) {
-          document.getElementById('screenOnlineLobby').classList.add('hidden');
-          document.getElementById('screenGame').classList.remove('hidden');
-          document.getElementById('btnRulesModalInGame').classList.remove('hidden');
-          document.getElementById('btnToMenu').classList.remove('hidden');
-          document.getElementById('inGameRoomBadge').classList.remove('hidden');
-          document.getElementById('inGameRoomBadge').textContent = `КІМНАТА: ${code}`;
-          document.getElementById('quickEmotesBar').classList.remove('hidden');
-
-          const remote = data.gameState;
-          const prevTurn = state.currentTurn;
-          state = {
-            ...state,
-            ...remote,
-            selectedCardIds: state.selectedCardIds
-          };
-
-          myOnlinePlayerIndex = state.players.findIndex(p => p.uid === currentUser?.uid);
-          if (myOnlinePlayerIndex === -1) myOnlinePlayerIndex = 0;
-
-          if (prevTurn !== state.currentTurn && state.currentTurn === myOnlinePlayerIndex && !state.isRoundOver) {
-            SoundFX.cardPlay();
-          }
-
-          syncLogsUI();
-          updateUI();
-
-          if (state.isRoundOver) {
-            renderRoundResultModalFromState();
-          } else {
-            document.getElementById('roundResultModal').classList.add('hidden');
-            const activeP = state.players[state.currentTurn];
-            if (isRoomHost && activeP && activeP.isBot) {
-              scheduleBotTurn();
-            }
-          }
-        }
-      });
     }
 
     function renderOnlineLobby(data) {
@@ -3046,6 +2993,31 @@
       closeConfirmExit,
       returnToMenuDirect
     });
+
+    function updateNetworkStatusLabel() {
+      const statusEl = document.getElementById('onlineStatusBadge');
+      if (!statusEl) return;
+      if (hasValidSupabaseConfig()) {
+        statusEl.textContent = 'МЕРЕЖА: SUPABASE ГОТОВИЙ';
+        statusEl.style.color = '#34d399';
+      } else {
+        statusEl.textContent = 'МЕРЕЖА: ЛОКАЛЬНИЙ / ОФЛАЙН РЕЖИМ';
+        statusEl.style.color = '#fbbf24';
+      }
+    }
+
+    async function initDiscordSDK() {
+      const badge = document.getElementById('discordModeBadge');
+      const quickBar = document.getElementById('discordQuickJoinBar');
+      const isDiscordEnv = typeof window !== 'undefined' && (
+        window.location.hostname.includes('discordsays.com') ||
+        Boolean(window.DiscordSDK)
+      );
+      if (isDiscordEnv) {
+        if (badge) badge.classList.remove('hidden');
+        if (quickBar) quickBar.classList.remove('hidden');
+      }
+    }
 
     window.onload = async function () {
       try {
