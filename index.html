@@ -693,7 +693,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-        <h1 class="brand-title">101: PIXEL EDITION</h1>
+        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -3029,11 +3029,12 @@
 
       document.addEventListener('click', function (ev) {
         const target = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-        if (!target) return;
+        if (!target || target.disabled) return;
 
         const id = target.id || '';
         const text = (target.textContent || '').trim().toUpperCase();
 
+        // Режими гри
         if (id === 'modeBtnSolo' || text.indexOf('1. ПРОТИ БОТІВ') !== -1) {
           safeCall('selectGameMode', 'solo');
           return;
@@ -3047,6 +3048,7 @@
           return;
         }
 
+        // Пресети правил
         if (text.indexOf('КЛАСИЧНІ 101') !== -1) {
           safeCall('applyPreset', 'classic');
           return;
@@ -3060,11 +3062,13 @@
           return;
         }
 
+        // Запуск гри
         if (text.indexOf('ПОЧАТИ ГРУ') !== -1) {
           safeCall('startLocalOrSoloMatch');
           return;
         }
 
+        // Верхня панель і модальні вікна
         if (id === 'btnSoundToggle' || text.indexOf('ЗВУК:') !== -1) {
           safeCall('toggleSound');
           return;
@@ -3077,6 +3081,24 @@
           safeCall('confirmReturnToMenu');
           return;
         }
+        if (text === 'X') {
+          safeCall('toggleRulesPreviewModal', false);
+          return;
+        }
+        if (text.indexOf('ТАК, ВИЙТИ') !== -1) {
+          safeCall('returnToMenuDirect');
+          return;
+        }
+        if (text.indexOf('СКАСУВАТИ') !== -1) {
+          safeCall('closeConfirmExit');
+          return;
+        }
+        if (text.indexOf('Я ГОТОВИЙ') !== -1) {
+          safeCall('confirmHotseatReady');
+          return;
+        }
+
+        // Онлайн-кімната та швидкі емоції
         if (text.indexOf('СТВОРИТИ КІМНАТУ') !== -1) {
           safeCall('createOnlineRoom');
           return;
@@ -3087,6 +3109,88 @@
         }
         if (text.indexOf('КІМНАТА КАНАЛУ') !== -1) {
           safeCall('joinOrCreateDiscordChannelRoom');
+          return;
+        }
+        if (text.indexOf('КОПІЯ') !== -1) {
+          safeCall('copyRoomCode');
+          return;
+        }
+        if (text.indexOf('ПОКИНУТИ КІМНАТУ') !== -1) {
+          safeCall('leaveOnlineRoom');
+          return;
+        }
+        if (text.indexOf('ДОДАТИ БОТА') !== -1) {
+          safeCall('lobbyAddBot');
+          return;
+        }
+        if (text.indexOf('ПРИБРАТИ БОТА') !== -1) {
+          safeCall('lobbyRemoveBot');
+          return;
+        }
+        if (text.indexOf('РОЗПОЧАТИ МАТЧ') !== -1) {
+          safeCall('hostStartOnlineMatch');
+          return;
+        }
+        if (text.indexOf('ПРИВІТ') !== -1) {
+          safeCall('sendQuickEmote', 'ПРИВІТ!');
+          return;
+        }
+        if (text.indexOf('ДАВАЙ!') !== -1) {
+          safeCall('sendQuickEmote', 'НУ ДАВАЙ!');
+          return;
+        }
+        if (text.indexOf('ОЙ-ОЙ') !== -1) {
+          safeCall('sendQuickEmote', 'ОЙ-ОЙ!');
+          return;
+        }
+        if (text.indexOf('ГГ!') !== -1) {
+          safeCall('sendQuickEmote', 'ГГ!');
+          return;
+        }
+
+        // Дії під час ходу в грі
+        if (id === 'btnPlaySelected' || text.indexOf('ПОКЛАСТИ') !== -1) {
+          safeCall('handlePlaySelectedCards');
+          return;
+        }
+        if (id === 'btnDrawCard' || text.indexOf('ВЗЯТИ') !== -1) {
+          safeCall('handlePlayerDrawClick');
+          return;
+        }
+        if (id === 'btnPassTurn' || text === 'ПАС') {
+          safeCall('handlePlayerPassClick');
+          return;
+        }
+
+        // Вибір масті
+        if (text.indexOf('ПІКА') !== -1) {
+          safeCall('confirmSuitChoice', 'S');
+          return;
+        }
+        if (text.indexOf('ТРЕФА') !== -1) {
+          safeCall('confirmSuitChoice', 'C');
+          return;
+        }
+        if (text.indexOf('ЧИРВА') !== -1) {
+          safeCall('confirmSuitChoice', 'H');
+          return;
+        }
+        if (text.indexOf('БУБНА') !== -1) {
+          safeCall('confirmSuitChoice', 'D');
+          return;
+        }
+
+        // Результати раунду / матчу
+        if (id === 'btnNextRound' || text.indexOf('НАСТУПНИЙ РАУНД') !== -1) {
+          safeCall('startNextRound', false);
+          return;
+        }
+        if (id === 'btnRestartMatch' || text.indexOf('НОВА ГРА') !== -1) {
+          safeCall('startLocalOrSoloMatch');
+          return;
+        }
+        if (text === 'В МЕНЮ') {
+          safeCall('returnToMenuDirect');
           return;
         }
       }, true);
