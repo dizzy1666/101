@@ -1328,368 +1328,161 @@
     }
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-101-game';
-    let db = null;
-    let auth = null;
+    const SUPABASE_URL = window.SUPABASE_URL || 'https://nselrbyvbpnthikqyadx.supabase.co/rest/v1/;
+    const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || 'sb_publishable__7x5SCdhz1lou_XrbGwRVg_Nw2BaePU';
+
+    let supabaseClient = null;
     let currentUser = null;
-    let firestoreOps = null;
+    let onlinePollTimer = null;
+    let lastRoomUpdatedAt = 0;
+
+    function getClientUid() {
+      let uid = null;
+      try {
+        uid = localStorage.getItem('pixel_101_client_uid');
+        if (!uid) {
+          uid = 'u_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+          localStorage.setItem('pixel_101_client_uid', uid);
+        }
+      } catch (e) {
+        uid = 'u_' + Math.random().toString(36).slice(2, 10);
+      }
+      return uid;
+    }
+
+    function hasValidSupabaseConfig() {
+      return Boolean(
+        SUPABASE_URL &&
+        SUPABASE_ANON_KEY &&
+        !SUPABASE_URL.includes('ВСТАВТЕ_') &&
+        !SUPABASE_ANON_KEY.includes('ВСТАВТЕ_')
+      );
+    }
+
+    async function initSupabase() {
+      currentUser = { uid: getClientUid() };
+      const statusEl = document.getElementById('onlineStatusBadge');
+
+      if (!hasValidSupabaseConfig()) {
+        if (statusEl) {
+          statusEl.textContent = 'МЕРЕЖА: ВКАЖІТЬ КЛЮЧІ SUPABASE У КОДІ';
+          statusEl.style.color = '#fbbf24';
+        }
+        return false;
+      }
+
+      try {
+        if (!window.supabase && typeof window.createClient !== 'function') {
+          const mod = await import('https://esm.sh/@supabase/supabase-js@2');
+          if (mod && mod.createClient) {
+            window.createClient = mod.createClient;
+          }
+        }
+        if (typeof window.createClient === 'function') {
+          supabaseClient = window.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          if (statusEl) {
+            statusEl.textContent = 'МЕРЕЖА: SUPABASE ОНЛАЙН';
+            statusEl.style.color = '#34d399';
+          }
+          return true;
+        }
+      } catch (err) {
+        console.warn('Supabase init error:', err);
+      }
+
+      if (statusEl) {
+        statusEl.textContent = 'МЕРЕЖА: ПОМИЛКА ПІДКЛЮЧЕННЯ SUPABASE';
+        statusEl.style.color = '#fb7185';
+      }
+      return false;
+    }
+
+    async function ensureSupabaseReady() {
+      if (!currentUser) currentUser = { uid: getClientUid() };
+      if (!supabaseClient) {
+        await initSupabase();
+      }
+      if (!supabaseClient) {
+        showOnlineError('Не вдалося підключитися до Supabase. Перевірте SUPABASE_URL, SUPABASE_ANON_KEY та доступ мережі/Discord.');
+        return false;
+      }
+      return true;
+    }
 
     async function joinOrCreateDiscordChannelRoom() {
-      showOnlineError('Онлайн-кімнати тимчасово вимкнені (немає підключеного сервера). Оберіть «1. Проти ботів» або «3. На одному екрані».');
-    }
+      const ok = await ensureSupabaseReady();
+      if (!ok) return;
 
-    /**
-     * ============================================================================
-     * 1. ЗВУКОВИЙ РУШІЙ (8-BIT WEB AUDIO API)
-     * ============================================================================
-     */
-    const SoundFX = {
-      enabled: true,
-      ctx: null,
-      init() {
-        if (!this.ctx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) this.ctx = new AudioContext();
+      const code = discordChannelRoomCode || '7777';
+      const nickInp = document.getElementById('inpPlayerNick');
+      const nick = (nickInp && nickInp.value.trim()) ? nickInp.value.trim().toUpperCase() : 'DISCORD-ГРАВЕЦЬ';
+      saveRulesFromUI();
+
+      try {
+        const { data: existing, error: selErr } = await supabaseClient
+          .from('rooms_101')
+          .select('*')
+          .eq('code', code)
+          .maybeSingle();
+
+        if (selErr) throw selErr;
+
+        if (!existing) {
+          const payload = {
+            code,
+            host_uid: currentUser.uid,
+            status: 'lobby',
+            rules,
+            lobby_players: [{
+              uid: currentUser.uid,
+              name: nick,
+              isBot: false,
+              avatarColor: PLAYER_COLORS[0]
+            }],
+            game_state: null,
+            updated_at: Date.now()
+          };
+          const { error: insErr } = await supabaseClient.from('rooms_101').insert(payload);
+          if (insErr) throw insErr;
+          onlineRoomCode = code;
+          isRoomHost = true;
+          subscribeToOnlineRoom(code);
+          return;
         }
-      },
-      playTone(freq, type = 'square', duration = 0.08, vol = 0.08, delay = 0) {
-        if (!this.enabled) return;
-        this.init();
-        if (!this.ctx) return;
-        const now = this.ctx.currentTime + delay;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + duration);
-      },
-      cardPlay() {
-        this.playTone(320, 'square', 0.06, 0.07, 0);
-        this.playTone(480, 'square', 0.07, 0.07, 0.04);
-      },
-      cardDraw() {
-        this.playTone(240, 'triangle', 0.07, 0.08, 0);
-        this.playTone(190, 'triangle', 0.06, 0.06, 0.04);
-      },
-      penalty() {
-        this.playTone(160, 'sawtooth', 0.14, 0.1, 0);
-        this.playTone(110, 'sawtooth', 0.18, 0.1, 0.1);
-      },
-      suitOrder() {
-        this.playTone(440, 'square', 0.07, 0.07, 0);
-        this.playTone(554, 'square', 0.07, 0.07, 0.06);
-        this.playTone(659, 'square', 0.11, 0.07, 0.12);
-      },
-      win() {
-        [523, 659, 784, 1046].forEach((f, idx) => {
-          this.playTone(f, 'square', 0.12, 0.09, idx * 0.09);
-        });
-      }
-    };
 
-    function toggleSound() {
-      SoundFX.enabled = !SoundFX.enabled;
-      const btn = document.getElementById('btnSoundToggle');
-      btn.textContent = SoundFX.enabled ? 'ЗВУК: ВКЛ' : 'ЗВУК: ВИКЛ';
-      if (SoundFX.enabled) SoundFX.cardPlay();
-    }
-
-    /**
-     * ============================================================================
-     * 2. КОНФІГУРАЦІЯ ПРАВИЛ ТА ПРЕСЕТИ
-     * ============================================================================
-     */
-    const STORAGE_KEY = 'pixel_101_rules_v2';
-
-    const DEFAULT_RULES = {
-      botCount: 2,
-      initialCards: 4,
-      scoreLimit: 101,
-      exactReset: true,
-      multiPlay: true,
-      sixRule: 'cover',
-      sevenDraw: 2,
-      sevenSkip: true,
-      eightDraw: 1,
-      eightSkip: true,
-      stackDraw: true,
-      wildRank: 'Q',
-      spadeThreat: 'K',
-      spadeDraw: 4,
-      spadeSkip: true,
-      aceSkip: true,
-      wildFinishBonus: 20,
-      wildBonusPerCard: true,
-      lowCardsPoints: 'face'
-    };
-
-    let rules = { ...DEFAULT_RULES };
-
-    function loadRulesToUI() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          rules = { ...DEFAULT_RULES, ...JSON.parse(saved) };
+        if (existing.status === 'playing' && existing.game_state) {
+          onlineRoomCode = code;
+          isRoomHost = (existing.host_uid === currentUser.uid);
+          subscribeToOnlineRoom(code);
+          return;
         }
-      } catch (e) {}
 
-      document.getElementById('cfgBotCount').value = String(rules.botCount);
-      document.getElementById('cfgInitialCards').value = String(rules.initialCards);
-      document.getElementById('cfgScoreLimit').value = String(rules.scoreLimit);
-      document.getElementById('cfgExactReset').value = String(rules.exactReset);
-      document.getElementById('cfgMultiPlay').value = String(rules.multiPlay);
-      document.getElementById('cfgSixRule').value = rules.sixRule;
-      document.getElementById('cfgSevenDraw').value = String(rules.sevenDraw);
-      document.getElementById('cfgSevenSkip').value = String(rules.sevenSkip);
-      document.getElementById('cfgEightDraw').value = String(rules.eightDraw);
-      document.getElementById('cfgEightSkip').value = String(rules.eightSkip);
-      document.getElementById('cfgStackDraw').value = String(rules.stackDraw);
-      document.getElementById('cfgWildRank').value = rules.wildRank;
-      document.getElementById('cfgSpadeThreat').value = rules.spadeThreat;
-      document.getElementById('cfgSpadeDraw').value = String(rules.spadeDraw);
-      document.getElementById('cfgSpadeSkip').value = String(rules.spadeSkip);
-      document.getElementById('cfgAceSkip').value = String(rules.aceSkip);
-      document.getElementById('cfgWildFinishBonus').value = String(rules.wildFinishBonus);
-      document.getElementById('cfgWildBonusPerCard').value = String(rules.wildBonusPerCard);
-      document.getElementById('cfgLowCardsPoints').value = rules.lowCardsPoints;
-    }
-
-    function saveRulesFromUI() {
-      rules = {
-        botCount: parseInt(document.getElementById('cfgBotCount').value, 10),
-        initialCards: parseInt(document.getElementById('cfgInitialCards').value, 10),
-        scoreLimit: parseInt(document.getElementById('cfgScoreLimit').value, 10),
-        exactReset: document.getElementById('cfgExactReset').value === 'true',
-        multiPlay: document.getElementById('cfgMultiPlay').value === 'true',
-        sixRule: document.getElementById('cfgSixRule').value,
-        sevenDraw: parseInt(document.getElementById('cfgSevenDraw').value, 10),
-        sevenSkip: document.getElementById('cfgSevenSkip').value === 'true',
-        eightDraw: parseInt(document.getElementById('cfgEightDraw').value, 10),
-        eightSkip: document.getElementById('cfgEightSkip').value === 'true',
-        stackDraw: document.getElementById('cfgStackDraw').value === 'true',
-        wildRank: document.getElementById('cfgWildRank').value,
-        spadeThreat: document.getElementById('cfgSpadeThreat').value,
-        spadeDraw: parseInt(document.getElementById('cfgSpadeDraw').value, 10),
-        spadeSkip: document.getElementById('cfgSpadeSkip').value === 'true',
-        aceSkip: document.getElementById('cfgAceSkip').value === 'true',
-        wildFinishBonus: parseInt(document.getElementById('cfgWildFinishBonus').value, 10),
-        wildBonusPerCard: document.getElementById('cfgWildBonusPerCard').value === 'true',
-        lowCardsPoints: document.getElementById('cfgLowCardsPoints').value
-      };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
-      } catch (e) {}
-      SoundFX.cardPlay();
-    }
-
-    function applyPreset(type) {
-      if (type === 'classic') {
-        rules = { ...DEFAULT_RULES };
-      } else if (type === 'hardcore') {
-        rules = {
-          ...DEFAULT_RULES,
-          sixRule: 'cover',
-          sevenDraw: 2,
-          sevenSkip: true,
-          eightDraw: 2,
-          eightSkip: true,
-          stackDraw: true,
-          wildRank: 'J',
-          spadeThreat: 'Q',
-          spadeDraw: 5,
-          spadeSkip: true,
-          aceSkip: true,
-          wildFinishBonus: 40,
-          wildBonusPerCard: true
-        };
-      } else if (type === 'chaos') {
-        rules = {
-          ...DEFAULT_RULES,
-          initialCards: 5,
-          sixRule: 'cover',
-          sevenDraw: 2,
-          sevenSkip: false,
-          eightDraw: 2,
-          eightSkip: false,
-          stackDraw: true,
-          wildRank: 'K',
-          spadeThreat: 'Q',
-          spadeDraw: 5,
-          spadeSkip: true,
-          aceSkip: true,
-          wildFinishBonus: 40,
-          wildBonusPerCard: true,
-          multiPlay: true
-        };
-      }
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
-      } catch (e) {}
-      loadRulesToUI();
-      SoundFX.suitOrder();
-    }
-
-    /**
-     * ============================================================================
-     * 3. КОЛОДА (36 КАРТ) ТА ПІКСЕЛЬНИЙ РЕНДЕРИНГ КАРТ
-     * ============================================================================
-     */
-    const SUITS = {
-      S: { symbol: '♠', name: 'Піка', color: '#0f172a' },
-      C: { symbol: '♣', name: 'Трефа', color: '#0f172a' },
-      H: { symbol: '♥', name: 'Чирва', color: '#dc2626' },
-      D: { symbol: '♦', name: 'Бубна', color: '#dc2626' }
-    };
-
-    const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-    const RANK_LABELS = {
-      '6': '6', '7': '7', '8': '8', '9': '9', '10': '10',
-      'J': 'В', 'Q': 'Д', 'K': 'К', 'A': 'Т'
-    };
-
-    function getCardPoints(card) {
-      if (['6', '7', '8'].includes(card.rank)) {
-        return rules.lowCardsPoints === 'zero' ? 0 : parseInt(card.rank, 10);
-      }
-      if (card.rank === '9') return 9;
-      if (card.rank === '10') return 10;
-      if (card.rank === 'J') return 2;
-      if (card.rank === 'Q') return 3;
-      if (card.rank === 'K') return 4;
-      if (card.rank === 'A') return 11;
-      return 0;
-    }
-
-    function getCardBadgeTag(card) {
-      if (card.suit === 'S' && card.rank === rules.spadeThreat) {
-        return `+${rules.spadeDraw}♠`;
-      }
-      if (card.rank === rules.wildRank) {
-        return 'МАСТЬ';
-      }
-      if (card.rank === '6' && rules.sixRule === 'cover') return 'КРИЙ';
-      if (card.rank === '7' && rules.sevenDraw > 0) return `+${rules.sevenDraw}`;
-      if (card.rank === '8' && rules.eightDraw > 0) return `+${rules.eightDraw}`;
-      if (card.rank === 'A' && rules.aceSkip) return 'СТОП';
-      return '';
-    }
-
-    function renderCardHTML(card, options = {}) {
-      const { playable = false, selected = false, disabled = false, onclick = '' } = options;
-      const suitInfo = SUITS[card.suit];
-      const rankText = RANK_LABELS[card.rank];
-      const badge = getCardBadgeTag(card);
-
-      const classes = [
-        'playing-card',
-        playable ? 'playable' : '',
-        selected ? 'selected' : '',
-        disabled ? 'disabled-card' : ''
-      ].filter(Boolean).join(' ');
-
-      const badgeHTML = badge
-        ? `<div class="card-badge-tag">${badge}</div>`
-        : '';
-
-      return `
-        <div class="${classes}" ${onclick ? `onclick="${onclick}"` : ''} style="color: ${suitInfo.color}">
-          <div class="card-corner-tl">
-            <span>${rankText}</span>
-            <span style="margin-top: 2px;">${suitInfo.symbol}</span>
-          </div>
-          <div class="card-center-suit">
-            ${suitInfo.symbol}
-          </div>
-          <div class="card-corner-br">
-            <span>${rankText}</span>
-          </div>
-          ${badgeHTML}
-        </div>
-      `;
-    }
-
-    /**
-     * ============================================================================
-     * 4. РЕЖИМИ ГРИ, ОНЛАЙН-КІМНАТИ ТА СТАН МАТЧУ
-     * ============================================================================
-     */
-    const BOT_NAMES = ['БОТ-КІБЕР', 'БОТ-МАГ', 'БОТ-ЛИЦАР'];
-    const PLAYER_COLORS = ['#10b981', '#0ea5e9', '#a855f7', '#fbbf24'];
-
-    let gameMode = 'solo';
-    let onlineRoomCode = null;
-    let onlineUnsubscribe = null;
-    let isRoomHost = false;
-    let myOnlinePlayerIndex = 0;
-    let hotseatScreenLocked = false;
-
-    let state = {
-      roundNumber: 1,
-      players: [],
-      deck: [],
-      discard: [],
-      logs: [],
-      currentTurn: 0,
-      orderedSuit: null,
-      pendingDraw: 0,
-      pendingSkipAfterDraw: false,
-      pendingDrawType: null,
-      mustCoverSix: false,
-      hasDrawnThisTurn: false,
-      selectedCardIds: [],
-      pendingWildPlayerIndex: null,
-      isRoundOver: false,
-      roundSummaryRows: [],
-      roundSummaryTitle: '',
-      roundSummarySubtitle: '',
-      matchOver: false,
-      botTimer: null
-    };
-
-    function selectGameMode(mode) {
-      gameMode = mode;
-      try {
-        SoundFX.cardPlay();
-      } catch (e) {}
-
-      const btnSolo = document.getElementById('modeBtnSolo');
-      const btnOnline = document.getElementById('modeBtnOnline');
-      const btnHotseat = document.getElementById('modeBtnHotseat');
-
-      [btnSolo, btnOnline, btnHotseat].forEach(b => {
-        if (b) b.classList.remove('ring-selected');
-      });
-
-      const panelOnline = document.getElementById('panelOnlineSetup');
-      const panelHotseat = document.getElementById('panelHotseatSetup');
-      const startWrap = document.getElementById('startSoloHotseatWrap');
-      const rowBots = document.getElementById('rowSoloBotCount');
-
-      if (panelOnline) panelOnline.classList.add('hidden');
-      if (panelHotseat) panelHotseat.classList.add('hidden');
-      if (startWrap) startWrap.classList.remove('hidden');
-      if (rowBots) rowBots.classList.remove('hidden');
-
-      if (mode === 'solo') {
-        if (btnSolo) btnSolo.classList.add('ring-selected');
-        if (rules.botCount === 0) {
-          const botSel = document.getElementById('cfgBotCount');
-          if (botSel) botSel.value = '2';
-          saveRulesFromUI();
+        const list = Array.isArray(existing.lobby_players) ? [...existing.lobby_players] : [];
+        const existingIdx = list.findIndex(p => p.uid === currentUser.uid);
+        if (existingIdx === -1) {
+          if (list.length >= 4) {
+            showOnlineError('Кімната каналу вже заповнена (максимум 4 гравці).');
+            return;
+          }
+          list.push({
+            uid: currentUser.uid,
+            name: nick,
+            isBot: false,
+            avatarColor: PLAYER_COLORS[list.length % PLAYER_COLORS.length]
+          });
+          const { error: updErr } = await supabaseClient
+            .from('rooms_101')
+            .update({ lobby_players: list, updated_at: Date.now() })
+            .eq('code', code);
+          if (updErr) throw updErr;
         }
-      } else if (mode === 'online') {
-        if (btnOnline) btnOnline.classList.add('ring-selected');
-        if (panelOnline) panelOnline.classList.remove('hidden');
-        if (startWrap) startWrap.classList.add('hidden');
-        if (rowBots) rowBots.classList.add('hidden');
-      } else if (mode === 'hotseat') {
-        if (btnHotseat) btnHotseat.classList.add('ring-selected');
-        if (panelHotseat) panelHotseat.classList.remove('hidden');
-        renderHotseatNameInputs();
+
+        onlineRoomCode = code;
+        isRoomHost = (existing.host_uid === currentUser.uid);
+        subscribeToOnlineRoom(code);
+      } catch (err) {
+        console.error('Discord channel room error:', err);
+        showOnlineError('Помилка підключення до кімнати каналу в Supabase.');
       }
     }
 
@@ -1721,7 +1514,236 @@
     }
 
     async function createOnlineRoom() {
-      showOnlineError('Онлайн-кімнати тимчасово вимкнені (немає підключеного сервера). Оберіть «1. Проти ботів» або «3. На одному екрані».');
+      const ok = await ensureSupabaseReady();
+      if (!ok) return;
+
+      const nickInp = document.getElementById('inpPlayerNick');
+      const nick = (nickInp && nickInp.value.trim()) ? nickInp.value.trim().toUpperCase() : 'ГРАВЕЦЬ';
+      saveRulesFromUI();
+
+      try {
+        let code = generateRoomCode();
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const { data: check } = await supabaseClient
+            .from('rooms_101')
+            .select('code')
+            .eq('code', code)
+            .maybeSingle();
+          if (!check) break;
+          code = generateRoomCode();
+        }
+
+        const roomData = {
+          code,
+          host_uid: currentUser.uid,
+          status: 'lobby',
+          rules,
+          lobby_players: [{
+            uid: currentUser.uid,
+            name: nick,
+            isBot: false,
+            avatarColor: PLAYER_COLORS[0]
+          }],
+          game_state: null,
+          updated_at: Date.now()
+        };
+
+        const { error } = await supabaseClient.from('rooms_101').insert(roomData);
+        if (error) throw error;
+
+        onlineRoomCode = code;
+        isRoomHost = true;
+        document.getElementById('onlineErrorMsg')?.classList.add('hidden');
+        SoundFX.suitOrder();
+        subscribeToOnlineRoom(code);
+      } catch (err) {
+        console.error('Create room error:', err);
+        showOnlineError('Не вдалося створити кімнату. Перевірте таблицю rooms_101 у Supabase.');
+      }
+    }
+
+    async function joinOnlineRoom() {
+      const ok = await ensureSupabaseReady();
+      if (!ok) return;
+
+      const codeInp = document.getElementById('inpRoomCode');
+      const code = (codeInp && codeInp.value.trim()) ? codeInp.value.trim().toUpperCase() : '';
+      const nickInp = document.getElementById('inpPlayerNick');
+      const nick = (nickInp && nickInp.value.trim()) ? nickInp.value.trim().toUpperCase() : 'ГРАВЕЦЬ';
+
+      if (!code || code.length < 4) {
+        showOnlineError('Введіть 4-значний код кімнати.');
+        return;
+      }
+
+      try {
+        const { data: room, error } = await supabaseClient
+          .from('rooms_101')
+          .select('*')
+          .eq('code', code)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!room) {
+          showOnlineError(`Кімнату з кодом ${code} не знайдено.`);
+          return;
+        }
+
+        const list = Array.isArray(room.lobby_players) ? [...room.lobby_players] : [];
+        const alreadyIn = list.some(p => p.uid === currentUser.uid);
+
+        if (room.status === 'playing') {
+          const inGame = room.game_state && Array.isArray(room.game_state.players) &&
+            room.game_state.players.some(p => p.uid === currentUser.uid);
+          if (!inGame) {
+            showOnlineError('Гра в цій кімнаті вже розпочалась.');
+            return;
+          }
+        } else if (!alreadyIn) {
+          if (list.length >= 4) {
+            showOnlineError('Кімната вже заповнена (максимум 4 гравці).');
+            return;
+          }
+          list.push({
+            uid: currentUser.uid,
+            name: nick,
+            isBot: false,
+            avatarColor: PLAYER_COLORS[list.length % PLAYER_COLORS.length]
+          });
+          const { error: updErr } = await supabaseClient
+            .from('rooms_101')
+            .update({ lobby_players: list, updated_at: Date.now() })
+            .eq('code', code);
+          if (updErr) throw updErr;
+        }
+
+        onlineRoomCode = code;
+        isRoomHost = (room.host_uid === currentUser.uid);
+        document.getElementById('onlineErrorMsg')?.classList.add('hidden');
+        SoundFX.suitOrder();
+        subscribeToOnlineRoom(code);
+      } catch (err) {
+        console.error('Join room error:', err);
+        showOnlineError('Не вдалося увійти в кімнату.');
+      }
+    }
+
+    function applyRoomSnapshot(data) {
+      if (!data) return;
+      if (data.updated_at && data.updated_at === lastRoomUpdatedAt) return;
+      if (data.updated_at) lastRoomUpdatedAt = data.updated_at;
+
+      isRoomHost = (data.host_uid === currentUser?.uid);
+      rules = { ...DEFAULT_RULES, ...(data.rules || {}) };
+
+      const normalizedData = {
+        ...data,
+        lobbyPlayers: data.lobby_players || data.lobbyPlayers || [],
+        gameState: data.game_state || data.gameState || null
+      };
+
+      if (normalizedData.status === 'lobby') {
+        document.getElementById('screenGame')?.classList.add('hidden');
+        document.getElementById('screenOnlineLobby')?.classList.remove('hidden');
+        renderOnlineLobby(normalizedData);
+      } else if (normalizedData.status === 'playing' && normalizedData.gameState) {
+        document.getElementById('screenOnlineLobby')?.classList.add('hidden');
+        document.getElementById('screenGame')?.classList.remove('hidden');
+        document.getElementById('btnRulesModalInGame')?.classList.remove('hidden');
+        document.getElementById('btnToMenu')?.classList.remove('hidden');
+        document.getElementById('inGameRoomBadge')?.classList.remove('hidden');
+        document.getElementById('inGameRoomBadge').textContent = `КІМНАТА: ${normalizedData.code || onlineRoomCode}`;
+        document.getElementById('quickEmotesBar')?.classList.remove('hidden');
+
+        const remote = normalizedData.gameState;
+        const prevTurn = state.currentTurn;
+        state = {
+          ...state,
+          ...remote,
+          selectedCardIds: state.selectedCardIds
+        };
+
+        myOnlinePlayerIndex = state.players.findIndex(p => p.uid === currentUser?.uid);
+        if (myOnlinePlayerIndex === -1) myOnlinePlayerIndex = 0;
+
+        if (prevTurn !== state.currentTurn && state.currentTurn === myOnlinePlayerIndex && !state.isRoundOver) {
+          SoundFX.cardPlay();
+        }
+
+        syncLogsUI();
+        updateUI();
+
+        if (state.isRoundOver) {
+          renderRoundResultModalFromState();
+        } else {
+          document.getElementById('roundResultModal')?.classList.add('hidden');
+          const activeP = state.players[state.currentTurn];
+          if (isRoomHost && activeP && activeP.isBot) {
+            scheduleBotTurn();
+          }
+        }
+      }
+    }
+
+    function subscribeToOnlineRoom(code) {
+      if (onlineUnsubscribe) {
+        try { onlineUnsubscribe(); } catch (e) {}
+        onlineUnsubscribe = null;
+      }
+      if (onlinePollTimer) {
+        clearInterval(onlinePollTimer);
+        onlinePollTimer = null;
+      }
+
+      lastRoomUpdatedAt = 0;
+      document.getElementById('screenMenu')?.classList.add('hidden');
+      document.getElementById('screenOnlineLobby')?.classList.remove('hidden');
+      document.getElementById('lobbyRoomCodeDisplay').textContent = code;
+
+      const fetchLatest = async () => {
+        if (!supabaseClient || !onlineRoomCode) return;
+        try {
+          const { data, error } = await supabaseClient
+            .from('rooms_101')
+            .select('*')
+            .eq('code', onlineRoomCode)
+            .maybeSingle();
+          if (error) throw error;
+          if (!data) {
+            returnToMenuDirect();
+            return;
+          }
+          applyRoomSnapshot(data);
+        } catch (err) {
+          console.warn('Room sync fetch error:', err);
+        }
+      };
+
+      fetchLatest();
+
+      if (supabaseClient && typeof supabaseClient.channel === 'function') {
+        const channel = supabaseClient
+          .channel(`room_101_${code}`)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'rooms_101', filter: `code=eq.${code}` },
+            (payload) => {
+              if (payload.eventType === 'DELETE') {
+                returnToMenuDirect();
+              } else if (payload.new) {
+                applyRoomSnapshot(payload.new);
+              }
+            }
+          )
+          .subscribe();
+
+        onlineUnsubscribe = () => {
+          try { supabaseClient.removeChannel(channel); } catch (e) {}
+        };
+      }
+
+      // Резервне опитування кожні 2 сек для надійності в проксі/обмежених мережах
+      onlinePollTimer = setInterval(fetchLatest, 2000);
     }
 
     async function joinOnlineRoom() {
@@ -1832,36 +1854,50 @@
     }
 
     async function lobbyAddBot() {
-      if (!isRoomHost || !onlineRoomCode || !firestoreOps) return;
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
-      const snap = await firestoreOps.getDoc(roomRef);
-      if (!snap.exists()) return;
-      const list = snap.data().lobbyPlayers || [];
+      if (!isRoomHost || !onlineRoomCode || !supabaseClient) return;
+      const { data: room } = await supabaseClient
+        .from('rooms_101')
+        .select('lobby_players')
+        .eq('code', onlineRoomCode)
+        .maybeSingle();
+      if (!room) return;
+      const list = Array.isArray(room.lobby_players) ? [...room.lobby_players] : [];
       if (list.length >= 4) return;
       const botIdx = list.filter(p => p.isBot).length;
       list.push({
         uid: 'bot_' + Date.now(),
         name: BOT_NAMES[botIdx % BOT_NAMES.length],
         isBot: true,
-        avatarColor: PLAYER_COLORS[list.length]
+        avatarColor: PLAYER_COLORS[list.length % PLAYER_COLORS.length]
       });
-      await firestoreOps.updateDoc(roomRef, { lobbyPlayers: list, updatedAt: Date.now() });
+      await supabaseClient
+        .from('rooms_101')
+        .update({ lobby_players: list, updated_at: Date.now() })
+        .eq('code', onlineRoomCode);
+      lastRoomUpdatedAt = 0;
       SoundFX.cardPlay();
     }
 
     async function lobbyRemoveBot() {
-      if (!isRoomHost || !onlineRoomCode || !firestoreOps) return;
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
-      const snap = await firestoreOps.getDoc(roomRef);
-      if (!snap.exists()) return;
-      const list = snap.data().lobbyPlayers || [];
+      if (!isRoomHost || !onlineRoomCode || !supabaseClient) return;
+      const { data: room } = await supabaseClient
+        .from('rooms_101')
+        .select('lobby_players')
+        .eq('code', onlineRoomCode)
+        .maybeSingle();
+      if (!room) return;
+      const list = Array.isArray(room.lobby_players) ? [...room.lobby_players] : [];
       for (let i = list.length - 1; i >= 0; i--) {
         if (list[i].isBot) {
           list.splice(i, 1);
           break;
         }
       }
-      await firestoreOps.updateDoc(roomRef, { lobbyPlayers: list, updatedAt: Date.now() });
+      await supabaseClient
+        .from('rooms_101')
+        .update({ lobby_players: list, updated_at: Date.now() })
+        .eq('code', onlineRoomCode);
+      lastRoomUpdatedAt = 0;
       SoundFX.cardDraw();
     }
 
@@ -1878,21 +1914,29 @@
 
     async function leaveOnlineRoom() {
       if (onlineUnsubscribe) {
-        onlineUnsubscribe();
+        try { onlineUnsubscribe(); } catch (e) {}
         onlineUnsubscribe = null;
+      }
+      if (onlinePollTimer) {
+        clearInterval(onlinePollTimer);
+        onlinePollTimer = null;
       }
       onlineRoomCode = null;
       isRoomHost = false;
+      lastRoomUpdatedAt = 0;
       document.getElementById('screenOnlineLobby').classList.add('hidden');
       document.getElementById('screenMenu').classList.remove('hidden');
     }
 
     async function hostStartOnlineMatch() {
-      if (!isRoomHost || !onlineRoomCode || !firestoreOps) return;
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
-      const snap = await firestoreOps.getDoc(roomRef);
-      if (!snap.exists()) return;
-      const lobbyPlayers = snap.data().lobbyPlayers || [];
+      if (!isRoomHost || !onlineRoomCode || !supabaseClient) return;
+      const { data: room } = await supabaseClient
+        .from('rooms_101')
+        .select('lobby_players')
+        .eq('code', onlineRoomCode)
+        .maybeSingle();
+      if (!room) return;
+      const lobbyPlayers = Array.isArray(room.lobby_players) ? room.lobby_players : [];
       if (lobbyPlayers.length < 2) return;
 
       state.roundNumber = 1;
@@ -1903,7 +1947,7 @@
         isBot: lp.isBot,
         hand: [],
         totalScore: 0,
-        avatarColor: lp.avatarColor || PLAYER_COLORS[idx]
+        avatarColor: lp.avatarColor || PLAYER_COLORS[idx % PLAYER_COLORS.length]
       }));
 
       setupNewRoundState(true);
@@ -1911,8 +1955,7 @@
     }
 
     async function pushOnlineState(statusOverride = 'playing') {
-      if (gameMode !== 'online' || !onlineRoomCode || !db || !firestoreOps) return;
-      const roomRef = firestoreOps.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoomCode);
+      if (gameMode !== 'online' || !onlineRoomCode || !supabaseClient) return;
       const serializableState = {
         roundNumber: state.roundNumber,
         players: state.players,
@@ -1933,22 +1976,17 @@
         matchOver: state.matchOver || false
       };
       try {
-        await firestoreOps.updateDoc(roomRef, {
-          status: statusOverride,
-          gameState: serializableState,
-          updatedAt: Date.now()
-        });
-      } catch (e) {}
-    }
-
-    async function sendQuickEmote(text) {
-      const meIdx = getControlledPlayerIndex();
-      const me = state.players[meIdx];
-      if (!me) return;
-      addLog(`💬 ${me.name}: «${text}»`);
-      SoundFX.suitOrder();
-      if (gameMode === 'online') {
-        await pushOnlineState();
+        const nowTs = Date.now();
+        await supabaseClient
+          .from('rooms_101')
+          .update({
+            status: statusOverride,
+            game_state: serializableState,
+            updated_at: nowTs
+          })
+          .eq('code', onlineRoomCode);
+      } catch (e) {
+        console.warn('Push online state error:', e);
       }
     }
 
@@ -2957,12 +2995,17 @@
     function returnToMenuDirect() {
       if (state.botTimer) clearTimeout(state.botTimer);
       if (onlineUnsubscribe) {
-        onlineUnsubscribe();
+        try { onlineUnsubscribe(); } catch (e) {}
         onlineUnsubscribe = null;
+      }
+      if (onlinePollTimer) {
+        clearInterval(onlinePollTimer);
+        onlinePollTimer = null;
       }
       onlineRoomCode = null;
       isRoomHost = false;
       hotseatScreenLocked = false;
+      lastRoomUpdatedAt = 0;
 
       document.getElementById('confirmExitModal').classList.add('hidden');
       document.getElementById('roundResultModal').classList.add('hidden');
@@ -3013,6 +3056,7 @@
         console.error('Init UI error:', e);
       }
       try {
+        await initSupabase();
         await initDiscordSDK();
       } catch (e) {}
     };
