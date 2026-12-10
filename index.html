@@ -948,7 +948,7 @@
     </div>
 
     <div class="start-btn-wrap" id="startSoloHotseatWrap">
-      <button type="button" onclick="startLocalOrSoloMatch()" class="pixel-btn bg-emerald-500" style="font-size: 12px; padding: 14px 28px;">
+        <button id="btnStartSoloHotseat" type="button" class="pixel-btn bg-emerald-500" style="font-size: 12px; padding: 14px 28px;">
         ► ПОЧАТИ ГРУ
       </button>
     </div>
@@ -1342,7 +1342,10 @@
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-101-game';
     const SUPABASE_PROJECT_ID = window.SUPABASE_PROJECT_ID || 'nselrbyvbpnthikqyadx';
-    const SUPABASE_URL = window.SUPABASE_URL || 'https://nselrbyvbpnthikqyadx.supabase.co/rest/v1/';
+    const IS_DISCORD_ACTIVITY = window.location.hostname.includes('discordsays.com');
+    const SUPABASE_URL = window.SUPABASE_URL || (IS_DISCORD_ACTIVITY
+      ? '/supabase'
+      : 'https://nselrbyvbpnthikqyadx.supabase.co');
     const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || 'sb_publishable__7x5SCdhz1lou_XrbGwRVg_Nw2BaePU';
 
     let supabaseClient = null;
@@ -1363,7 +1366,7 @@
     }
 
     function createDirectRestSupabaseClient(baseUrl, apiKey) {
-      const cleanBase = baseUrl.replace(/\/+$/, '');
+      const cleanBase = baseUrl.replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
       const buildHeaders = (prefer) => {
         const h = {
           'apikey': apiKey,
@@ -1523,7 +1526,7 @@
         SUPABASE_ANON_KEY &&
         !SUPABASE_URL.includes('ВСТАВТЕ_') &&
         !SUPABASE_ANON_KEY.includes('ВСТАВТЕ_') &&
-        /^https?:\/\//i.test(SUPABASE_URL.trim())
+        (/^https?:\/\//i.test(SUPABASE_URL.trim()) || /^\/supabase(?:\/|$)/i.test(SUPABASE_URL.trim()))
       );
     }
 
@@ -1538,7 +1541,10 @@
     }
 
     function createSupabaseRestClient(baseUrl, anonKey) {
-      const cleanUrl = String(baseUrl || '').replace(/\/+$/, '');
+      const cleanUrl = String(baseUrl || '')
+        .trim()
+        .replace(/\/+$/, '')
+        .replace(/\/rest\/v1$/i, '');
       const cleanKey = String(anonKey || '').trim();
 
       const buildHeaders = (prefer = '') => {
@@ -3323,6 +3329,17 @@
         }
       }
 
+      // Bind this button once without an inline handler, which Discord's CSP
+      // may block. The delegated fallback must not start the same match again.
+      const startButton = document.getElementById('btnStartSoloHotseat');
+      if (startButton) {
+        startButton.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          safeCall('startLocalOrSoloMatch');
+        });
+      }
+
       document.addEventListener('click', function (ev) {
         const target = ev.target && ev.target.closest ? ev.target.closest('button') : null;
         if (!target || target.disabled) return;
@@ -3355,12 +3372,6 @@
         }
         if (text.indexOf('БЕЗУМСТВО') !== -1) {
           safeCall('applyPreset', 'chaos');
-          return;
-        }
-
-        // Запуск гри
-        if (text.indexOf('ПОЧАТИ ГРУ') !== -1) {
-          safeCall('startLocalOrSoloMatch');
           return;
         }
 
@@ -3494,3 +3505,4 @@
   </script>
 </body>
 </html>
+
