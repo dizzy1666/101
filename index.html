@@ -1469,9 +1469,9 @@
         badge = `<div class="card-badge-tag">ПРОПУСК</div>`;
       }
 
-      const clickAttr = opts.onclick ? ` onclick="${opts.onclick}"` : '';
+      const cardClickAttr = opts.cardId ? ` data-card-id="${opts.cardId}"` : '';
       return `
-        <div class="${classes.join(' ')}" style="color: ${suitInfo.color};"${clickAttr}>
+        <div class="${classes.join(' ')}" style="color: ${suitInfo.color};"${cardClickAttr}>
           <div class="card-corner-tl">
             <span>${rankLabel}</span>
             <span>${suitInfo.symbol}</span>
@@ -3450,7 +3450,7 @@
           playable,
           selected: isSelected,
           disabled,
-          onclick: isHumanTurn ? `toggleSelectCard(${card.id})` : ''
+          cardId: isHumanTurn ? card.id : null
         });
       });
     }
@@ -3616,6 +3616,20 @@
           safeCall('startLocalOrSoloMatch');
         });
       }
+
+      // Card markup is rendered dynamically. Use a delegated capture handler
+      // so card selection still works in Discord, where inline handlers are
+      // blocked by the activity's Content Security Policy.
+      document.addEventListener('click', function (ev) {
+        const card = ev.target && ev.target.closest
+          ? ev.target.closest('#playerHand .playing-card[data-card-id]')
+          : null;
+        if (!card) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const cardId = Number(card.dataset.cardId);
+        if (Number.isFinite(cardId)) safeCall('toggleSelectCard', cardId);
+      }, true);
 
       document.addEventListener('click', function (ev) {
         const target = ev.target && ev.target.closest ? ev.target.closest('button') : null;
