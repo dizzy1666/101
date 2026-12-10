@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>101 — Піксельна Карткова Гра</title>
+  <title>101 — Піксельна Карткова Гра v1.3.4</title>
   <!-- Піксельний шрифт з підтримкою кирилиці (з безпечним моноширинним фолбеком для Discord CSP) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -558,6 +558,28 @@
       opacity: 0.9;
     }
 
+    .suit-icon { width: 1em; height: 1em; display: inline-block; vertical-align: middle; }
+    .suit-icon.clubs, .suit-icon.spades { fill: currentColor; }
+    .suit-choice { min-height: 96px; font-size: 10px; border-width: 3px !important; }
+    .suit-choice .suit-icon { width: 48px; height: 48px; }
+    .suit-choice.spades, .suit-choice.clubs { color: #172033; border-color: #64748b; }
+    .suit-choice.hearts, .suit-choice.diamonds { color: #dc2626; border-color: #fb7185; }
+    .suit-choice:hover, .suit-choice:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 3px #fbbf24; }
+    .court-art { position:absolute; inset:22px 9px 20px; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; border:2px double currentColor; background:repeating-linear-gradient(135deg,#fef3c7 0 4px,#fee2e2 4px 8px); }
+    .court-half { position:relative; width:100%; height:50%; display:flex; align-items:center; justify-content:center; }
+    .court-half + .court-half { transform:rotate(180deg); border-top:1px solid currentColor; }
+    .court-head { width:23px; height:24px; border:2px solid #422006; border-radius:45% 45% 38% 38%; background:#f4c7a1; position:relative; z-index:2; box-shadow:inset 0 -4px #d69b75; }
+    .court-head:before { content:''; position:absolute; left:-4px; right:-4px; top:-5px; height:9px; background:#7c2d12; border:1px solid #451a03; border-radius:50% 50% 20% 20%; }
+    .court-head:after { content:'• •'; position:absolute; top:7px; left:4px; font:bold 7px monospace; color:#172033; white-space:pre; }
+    .court-body { position:absolute; bottom:-7px; width:34px; height:24px; border:2px solid #422006; background:#1d4ed8; clip-path:polygon(25% 0,75% 0,100% 100%,0 100%); }
+    .court-rank { position:absolute; z-index:3; font:bold 8px monospace; background:#fff7ed; border:1px solid currentColor; padding:2px; }
+    .court-half:first-child .court-rank { top:1px; right:1px; }
+    .court-half:last-child .court-rank { bottom:1px; left:1px; transform:rotate(180deg); }
+    .court-art[data-rank='Q'] .court-head:before { background:#7e22ce; height:12px; }
+    .court-art[data-rank='K'] .court-head:before { background:#eab308; height:12px; }
+    .court-art[data-rank='K'] .court-body { background:#b91c1c; }
+    .court-art[data-rank='J'] .court-body { background:#047857; }
+
     .card-corner-br {
       position: absolute;
       bottom: 4px;
@@ -693,7 +715,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.3</span></h1>
+        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.4</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -800,11 +822,8 @@
         <button onclick="applyPreset('classic')" class="pixel-btn bg-emerald-600" style="font-size: 9px; padding: 9px 12px;">
           КЛАСИЧНІ 101
         </button>
-        <button onclick="applyPreset('hardcore')" class="pixel-btn bg-rose-600" style="font-size: 9px; padding: 9px 12px;">
-          ХАРДКОР
-        </button>
-        <button onclick="applyPreset('chaos')" class="pixel-btn bg-purple-600" style="font-size: 9px; padding: 9px 12px;">
-          БЕЗУМСТВО
+        <button onclick="applyPreset('browary')" class="pixel-btn bg-purple-600" style="font-size: 9px; padding: 9px 12px;">
+          БРОВАРСЬКИЙ БРИДЖ
         </button>
       </div>
     </div>
@@ -841,24 +860,18 @@
             <option value="50">50 очок</option>
             <option value="101" selected>101 очко</option>
             <option value="150">150 очок</option>
+            <option value="220">220 очок</option>
           </select>
         </div>
 
         <div class="rule-row">
-          <label>Рівно 101 (ліміт) = 0 очок:</label>
+          <label>Рівно ліміт = 0 очок:</label>
           <select id="cfgExactReset" onchange="saveRulesFromUI()" class="pixel-select">
             <option value="true" selected>Так (скидання на 0)</option>
             <option value="false">Ні</option>
           </select>
         </div>
 
-        <div class="rule-row">
-          <label>Скидання однакових за номіналом:</label>
-          <select id="cfgMultiPlay" onchange="saveRulesFromUI()" class="pixel-select">
-            <option value="true" selected>Так (можна декілька)</option>
-            <option value="false">Ні (по 1 карті)</option>
-          </select>
-        </div>
       </div>
 
       <!-- Блок 2: Шістка, Сімка та Вісімка -->
@@ -869,7 +882,6 @@
           <label>Шістка (6):</label>
           <select id="cfgSixRule" onchange="saveRulesFromUI()" class="pixel-select">
             <option value="cover" selected>Обов'язково накривати</option>
-            <option value="none">Звичайна карта</option>
           </select>
         </div>
 
@@ -945,6 +957,9 @@
           <option value="5">+5 карт</option>
         </select>
       </div>
+      <div class="rule-row"><label>Туз (A) — очки:</label><select id="cfgAcePoints" onchange="saveRulesFromUI()" class="pixel-select"><option value="11">11 очок</option><option value="15">15 очок</option></select></div>
+      <div class="rule-row"><label>Кратність після перевороту колоди:</label><select id="cfgDeckMultiplier" onchange="saveRulesFromUI()" class="pixel-select"><option value="false">Не підвищується</option><option value="true">Подвоюється щоразу</option></select></div>
+      <div class="rule-row"><label>Пікова загроза лише на ту саму гідність:</label><select id="cfgSpadeSameRank" onchange="saveRulesFromUI()" class="pixel-select"><option value="true">Так</option><option value="false">Ні</option></select></div>
     </div>
 
     <div class="start-btn-wrap" id="startSoloHotseatWrap">
@@ -1022,6 +1037,7 @@
         <div id="turnBanner" class="text-[10px] sm:text-xs text-amber-300 leading-snug min-h-[28px]">
           Ваш хід! Оберіть карту.
         </div>
+        <div id="turnTimerBadge" class="hidden text-[9px] text-amber-300">ЧАС НА ХІД: 30</div>
 
         <div id="penaltyBanner" class="hidden bg-rose-950 border-2 border-rose-500 px-2.5 py-1.5 text-[9px] sm:text-[10px] text-rose-300">
           ШТРАФ: +0 КАРТ!
@@ -1107,6 +1123,7 @@
           <button id="btnPassTurn" onclick="handlePlayerPassClick()" class="hidden pixel-btn bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
             ПАС
           </button>
+          <button id="btnBridge" onclick="sayBridge()" class="hidden pixel-btn bg-rose-500 text-white text-[9px] sm:text-[10px] px-3 py-2">БРИДЖ!</button>
         </div>
       </div>
 
@@ -1124,20 +1141,20 @@
       <h3 class="text-xs sm:text-sm text-amber-300">ЗАМОВТЕ НОВУ МАСТЬ</h3>
       <p class="text-[9px] text-stone-300 leading-relaxed">Оберіть масть, якою має ходити наступний гравець:</p>
       <div class="suit-grid">
-        <button onclick="confirmSuitChoice('S')" class="pixel-btn bg-slate-100 text-slate-950 py-3 px-2 text-xs flex flex-col items-center gap-1">
-          <span class="text-xl">♠</span>
+        <button onclick="confirmSuitChoice('S')" class="pixel-btn bg-slate-100 suit-choice spades py-3 px-2 flex flex-col items-center gap-1">
+          <span class="text-xl"><svg class="suit-icon" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M50 4C39 22 10 39 10 61c0 15 11 25 25 25 8 0 14-4 18-11l-4 18H35v7h30v-7H51l-4-18c4 7 10 11 18 11 14 0 25-10 25-25C90 39 61 22 50 4z"/></svg></span>
           <span>ПІКА</span>
         </button>
-        <button onclick="confirmSuitChoice('C')" class="pixel-btn bg-slate-100 text-slate-950 py-3 px-2 text-xs flex flex-col items-center gap-1">
-          <span class="text-xl">♣</span>
+        <button onclick="confirmSuitChoice('C')" class="pixel-btn bg-slate-100 suit-choice clubs py-3 px-2 flex flex-col items-center gap-1">
+          <span class="text-xl"><svg class="suit-icon" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><circle cx="50" cy="28" r="23"/><circle cx="29" cy="57" r="23"/><circle cx="71" cy="57" r="23"/><path d="M45 56h10l8 39H37z"/></svg></span>
           <span>ТРЕФА</span>
         </button>
-        <button onclick="confirmSuitChoice('H')" class="pixel-btn bg-slate-100 text-rose-600 py-3 px-2 text-xs flex flex-col items-center gap-1">
-          <span class="text-xl">♥</span>
+        <button onclick="confirmSuitChoice('H')" class="pixel-btn bg-slate-100 suit-choice hearts py-3 px-2 flex flex-col items-center gap-1">
+          <span class="text-xl"><svg class="suit-icon" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M50 90 12 51C-8 25 22-5 47 20l3 4 3-4C78-5 108 25 88 51z"/></svg></span>
           <span>ЧИРВА</span>
         </button>
-        <button onclick="confirmSuitChoice('D')" class="pixel-btn bg-slate-100 text-rose-600 py-3 px-2 text-xs flex flex-col items-center gap-1">
-          <span class="text-xl">♦</span>
+        <button onclick="confirmSuitChoice('D')" class="pixel-btn bg-slate-100 suit-choice diamonds py-3 px-2 flex flex-col items-center gap-1">
+          <span class="text-xl"><svg class="suit-icon" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M50 5 92 50 50 95 8 50z"/></svg></span>
           <span>БУБНА</span>
         </button>
       </div>
@@ -1280,73 +1297,24 @@
       wildRank: 'Q',
       spadeThreat: 'K',
       spadeDraw: 4,
+      spadeSameRank: true,
       spadeSkip: true,
       aceSkip: true,
+      acePoints: 11,
+      deckMultiplier: false,
       wildFinishBonus: 20,
       wildBonusPerCard: true,
       lowCardsPoints: 'face'
     };
 
     const PRESETS = {
-      classic: {
-        ...DEFAULT_RULES,
-        scoreLimit: 101,
-        exactReset: true,
-        multiPlay: true,
-        sixRule: 'cover',
-        sevenDraw: 2,
-        sevenSkip: true,
-        eightDraw: 1,
-        eightSkip: true,
-        stackDraw: true,
-        wildRank: 'Q',
-        spadeThreat: 'K',
-        spadeDraw: 4,
-        spadeSkip: true,
-        aceSkip: true,
-        wildFinishBonus: 20,
-        wildBonusPerCard: true,
-        lowCardsPoints: 'face'
-      },
-      hardcore: {
-        ...DEFAULT_RULES,
-        scoreLimit: 101,
-        exactReset: false,
-        multiPlay: true,
-        sixRule: 'cover',
-        sevenDraw: 2,
-        sevenSkip: true,
-        eightDraw: 2,
-        eightSkip: true,
-        stackDraw: true,
-        wildRank: 'Q',
-        spadeThreat: 'K',
-        spadeDraw: 5,
-        spadeSkip: true,
-        aceSkip: true,
-        wildFinishBonus: 0,
-        wildBonusPerCard: false,
-        lowCardsPoints: 'face'
-      },
-      chaos: {
-        ...DEFAULT_RULES,
-        scoreLimit: 150,
-        exactReset: true,
-        multiPlay: true,
-        sixRule: 'cover',
-        sevenDraw: 2,
-        sevenSkip: true,
-        eightDraw: 2,
-        eightSkip: false,
-        stackDraw: true,
-        wildRank: 'J',
-        spadeThreat: 'Q',
-        spadeDraw: 5,
-        spadeSkip: true,
-        aceSkip: true,
-        wildFinishBonus: 40,
-        wildBonusPerCard: true,
-        lowCardsPoints: 'zero'
+      classic: { ...DEFAULT_RULES },
+      browary: {
+        ...DEFAULT_RULES, botCount: 3, initialCards: 5, scoreLimit: 150,
+        exactReset: true, multiPlay: true, sixRule: 'cover',
+        sevenDraw: 1, sevenSkip: false, eightDraw: 2, eightSkip: true,
+        stackDraw: false, wildRank: 'J', spadeThreat: 'Q', spadeDraw: 5,
+        spadeSameRank: true, acePoints: 15, deckMultiplier: false
       }
     };
 
@@ -1432,6 +1400,11 @@
       matchOver: false,
       botTimer: null,
       pendingWildPlayerIndex: null,
+      dealerIndex: null,
+      roundMultiplier: 1,
+      turnStartedAt: 0,
+      bridgeAvailable: false,
+      bridgeCallerIndex: null,
       roundSummaryRows: [],
       roundSummaryTitle: '',
       roundSummarySubtitle: ''
@@ -1439,10 +1412,21 @@
 
     function getCardPoints(card) {
       if (!card) return 0;
+      if (card.rank === 'A') return Number(rules.acePoints || 11);
       if (rules.lowCardsPoints === 'zero' && ['6', '7', '8'].includes(card.rank)) {
         return 0;
       }
       return POINTS_MAP[card.rank] || 0;
+    }
+
+    function renderSuitIcon(suit) {
+      const paths = {
+        S: '<path d="M50 4C39 22 10 39 10 61c0 15 11 25 25 25 8 0 14-4 18-11l-4 18H35v7h30v-7H51l-4-18c4 7 10 11 18 11 14 0 25-10 25-25C90 39 61 22 50 4z"/>',
+        C: '<circle cx="50" cy="28" r="23"/><circle cx="29" cy="57" r="23"/><circle cx="71" cy="57" r="23"/><path d="M45 56h10l8 39H37z"/>',
+        H: '<path d="M50 90 12 51C-8 25 22-5 47 20l3 4 3-4C78-5 108 25 88 51z"/>',
+        D: '<path d="M50 5 92 50 50 95 8 50z"/>'
+      };
+      return `<svg class="suit-icon suit-${suit}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor">${paths[suit] || paths.S}</svg>`;
     }
 
     function renderCardHTML(card, opts = {}) {
@@ -1470,13 +1454,16 @@
       }
 
       const cardClickAttr = opts.cardId ? ` data-card-id="${opts.cardId}"` : '';
+      const centerFace = ['J', 'Q', 'K'].includes(card.rank)
+        ? `<div class="court-art" data-rank="${card.rank}" aria-hidden="true"><div class="court-half"><span class="court-rank">${rankLabel}</span><span class="court-head"><i></i></span><span class="court-body"></span></div><div class="court-half"><span class="court-rank">${rankLabel}</span><span class="court-head"><i></i></span><span class="court-body"></span></div></div>`
+        : `<div class="card-center-suit">${renderSuitIcon(card.suit)}</div>`;
       return `
         <div class="${classes.join(' ')}" style="color: ${suitInfo.color};"${cardClickAttr}>
           <div class="card-corner-tl">
             <span>${rankLabel}</span>
-            <span>${suitInfo.symbol}</span>
+            <span>${renderSuitIcon(card.suit)}</span>
           </div>
-          <div class="card-center-suit">${suitInfo.symbol}</div>
+          ${centerFace}
           <div class="card-corner-br">${rankLabel}</div>
           ${badge}
         </div>
@@ -1493,8 +1480,8 @@
         initialCards: parseInt(getVal('cfgInitialCards', '4'), 10),
         scoreLimit: parseInt(getVal('cfgScoreLimit', '101'), 10),
         exactReset: getVal('cfgExactReset', 'true') === 'true',
-        multiPlay: getVal('cfgMultiPlay', 'true') === 'true',
-        sixRule: getVal('cfgSixRule', 'cover'),
+        multiPlay: true,
+        sixRule: 'cover',
         sevenDraw: parseInt(getVal('cfgSevenDraw', '2'), 10),
         sevenSkip: getVal('cfgSevenSkip', 'true') === 'true',
         eightDraw: parseInt(getVal('cfgEightDraw', '1'), 10),
@@ -1503,8 +1490,11 @@
         wildRank: getVal('cfgWildRank', 'Q'),
         spadeThreat: getVal('cfgSpadeThreat', 'K'),
         spadeDraw: parseInt(getVal('cfgSpadeDraw', '4'), 10),
+        spadeSameRank: getVal('cfgSpadeSameRank', 'true') === 'true',
         spadeSkip: getVal('cfgSpadeSkip', 'true') === 'true',
         aceSkip: getVal('cfgAceSkip', 'true') === 'true',
+        acePoints: parseInt(getVal('cfgAcePoints', '11'), 10),
+        deckMultiplier: getVal('cfgDeckMultiplier', 'false') === 'true',
         wildFinishBonus: parseInt(getVal('cfgWildFinishBonus', '20'), 10),
         wildBonusPerCard: getVal('cfgWildBonusPerCard', 'true') === 'true',
         lowCardsPoints: getVal('cfgLowCardsPoints', 'face')
@@ -1518,7 +1508,7 @@
       try {
         const saved = localStorage.getItem('pixel_101_rules');
         if (saved) {
-          rules = { ...DEFAULT_RULES, ...JSON.parse(saved) };
+          rules = { ...DEFAULT_RULES, ...JSON.parse(saved), multiPlay: true, sixRule: 'cover' };
         }
       } catch (e) {}
 
@@ -1531,7 +1521,6 @@
       setVal('cfgInitialCards', rules.initialCards);
       setVal('cfgScoreLimit', rules.scoreLimit);
       setVal('cfgExactReset', rules.exactReset);
-      setVal('cfgMultiPlay', rules.multiPlay);
       setVal('cfgSixRule', rules.sixRule);
       setVal('cfgSevenDraw', rules.sevenDraw);
       setVal('cfgSevenSkip', rules.sevenSkip);
@@ -1541,8 +1530,11 @@
       setVal('cfgWildRank', rules.wildRank);
       setVal('cfgSpadeThreat', rules.spadeThreat);
       setVal('cfgSpadeDraw', rules.spadeDraw);
+      setVal('cfgSpadeSameRank', rules.spadeSameRank);
       setVal('cfgSpadeSkip', rules.spadeSkip);
       setVal('cfgAceSkip', rules.aceSkip);
+      setVal('cfgAcePoints', rules.acePoints);
+      setVal('cfgDeckMultiplier', rules.deckMultiplier);
       setVal('cfgWildFinishBonus', rules.wildFinishBonus);
       setVal('cfgWildBonusPerCard', rules.wildBonusPerCard);
       setVal('cfgLowCardsPoints', rules.lowCardsPoints);
@@ -1622,6 +1614,9 @@
     let supabaseClient = null;
     let currentUser = null;
     let onlinePollTimer = null;
+    let onlineTurnTimer = null;
+    let onlineTurnTimerKey = null;
+    let turnClockPaintTimer = null;
     let lastRoomUpdatedAt = 0;
 
     function formatDbError(err, fallbackMsg) {
@@ -2205,7 +2200,7 @@
       if (data.updated_at) lastRoomUpdatedAt = data.updated_at;
 
       isRoomHost = (data.host_uid === currentUser?.uid);
-      rules = { ...DEFAULT_RULES, ...(data.rules || {}) };
+      rules = { ...DEFAULT_RULES, ...(data.rules || {}), multiPlay: true, sixRule: 'cover' };
 
       const normalizedData = {
         ...data,
@@ -2233,6 +2228,7 @@
           ...remote,
           selectedCardIds: state.selectedCardIds
         };
+        if (!state.turnStartedAt) state.turnStartedAt = Date.now();
 
         myOnlinePlayerIndex = state.players.findIndex(p => p.uid === currentUser?.uid);
         if (myOnlinePlayerIndex === -1) myOnlinePlayerIndex = 0;
@@ -2245,6 +2241,7 @@
         updateUI();
 
         if (state.isRoundOver) {
+          clearOnlineTurnTimer();
           renderRoundResultModalFromState();
         } else {
           document.getElementById('roundResultModal')?.classList.add('hidden');
@@ -2252,6 +2249,7 @@
           if (isRoomHost && activeP && activeP.isBot) {
             scheduleBotTurn();
           }
+          scheduleOnlineTurnTimeout();
         }
       }
     }
@@ -2444,6 +2442,7 @@
       if (lobbyPlayers.length < 2) return;
 
       state.roundNumber = 1;
+      state.dealerIndex = null;
       state.players = lobbyPlayers.map((lp, idx) => ({
         id: idx,
         uid: lp.uid,
@@ -2477,7 +2476,12 @@
         roundSummaryRows: state.roundSummaryRows || [],
         roundSummaryTitle: state.roundSummaryTitle || '',
         roundSummarySubtitle: state.roundSummarySubtitle || '',
-        matchOver: state.matchOver || false
+        matchOver: state.matchOver || false,
+        dealerIndex: state.dealerIndex,
+        roundMultiplier: state.roundMultiplier || 1,
+        turnStartedAt: state.turnStartedAt || Date.now(),
+        bridgeAvailable: Boolean(state.bridgeAvailable),
+        bridgeCallerIndex: state.bridgeCallerIndex
       };
       try {
         const nowTs = Date.now();
@@ -2492,6 +2496,47 @@
       } catch (e) {
         console.warn('Push online state error:', e);
       }
+    }
+
+    function clearOnlineTurnTimer() {
+      if (onlineTurnTimer) clearTimeout(onlineTurnTimer);
+      onlineTurnTimer = null;
+      onlineTurnTimerKey = null;
+    }
+
+    function scheduleOnlineTurnTimeout() {
+      if (gameMode !== 'online' || !isRoomHost || state.isRoundOver) return;
+      const active = state.players[state.currentTurn];
+      if (!active || active.isBot) { clearOnlineTurnTimer(); return; }
+      const started = Number(state.turnStartedAt) || Date.now();
+      const key = `${state.roundNumber}:${state.currentTurn}:${started}`;
+      if (onlineTurnTimerKey === key) return;
+      clearOnlineTurnTimer();
+      onlineTurnTimerKey = key;
+      onlineTurnTimer = setTimeout(async () => {
+        if (state.isRoundOver || gameMode !== 'online' || !isRoomHost || key !== onlineTurnTimerKey) return;
+        const player = state.players[state.currentTurn];
+        if (!player || player.isBot) return;
+        let drawn = 0;
+        if (state.pendingDraw > 0) {
+          const count = state.pendingDraw;
+          for (let i = 0; i < count; i++) {
+            const card = drawOneFromDeck();
+            if (card) { player.hand.push(card); drawn++; }
+          }
+          state.pendingDraw = 0;
+          state.pendingDrawType = null;
+          state.pendingSkipAfterDraw = false;
+          addLog(`${player.name} не походив за 30 секунд і взяв штрафні карти (${drawn}), потім пасує.`);
+        } else {
+          const card = drawOneFromDeck();
+          if (card) { player.hand.push(card); drawn = 1; }
+          addLog(`${player.name} не походив за 30 секунд: взяв карту${drawn ? ' і пасує' : ', колода порожня — пасує'}.`);
+        }
+        state.hasDrawnThisTurn = false;
+        state.selectedCardIds = [];
+        await advanceTurn(1);
+      }, Math.max(0, started + 30000 - Date.now()));
     }
 
     function createDeck36() {
@@ -2520,7 +2565,8 @@
         }
         state.deck = recycled;
         state.discard = [topCard];
-        addLog('Колоду перетасовано з відбою!');
+        if (rules.deckMultiplier) state.roundMultiplier = Math.max(1, state.roundMultiplier || 1) * 2;
+        addLog(`Колоду перевернуто${rules.deckMultiplier ? `! Кратність очок ×${state.roundMultiplier}.` : ' з відбою!'}`);
       }
       return state.deck.pop();
     }
@@ -2565,6 +2611,7 @@
 
       state.roundNumber = 1;
       state.players = [];
+      state.dealerIndex = null;
 
       if (gameMode === 'hotseat') {
         const humansCount = parseInt(document.getElementById('cfgHotseatHumans').value, 10);
@@ -2653,7 +2700,12 @@
       state.selectedCardIds = [];
       state.isRoundOver = false;
       state.matchOver = false;
-      state.currentTurn = 0;
+      state.roundMultiplier = 1;
+      state.bridgeAvailable = false;
+      state.bridgeCallerIndex = null;
+      if (state.dealerIndex == null) state.dealerIndex = Math.max(0, state.players.length - 1);
+      state.currentTurn = (state.dealerIndex + 1) % state.players.length;
+      state.turnStartedAt = Date.now();
 
       for (const p of state.players) {
         p.hand = [];
@@ -2682,7 +2734,7 @@
         state.discard.push(firstCard);
       }
 
-      addLog(`Раунд #${state.roundNumber} почався! Перша карта: ${RANK_LABELS[firstCard.rank]}${SUITS[firstCard.suit].symbol}`);
+      addLog(`Раунд #${state.roundNumber} почався. Здає ${state.players[state.dealerIndex].name}; перший хід — ${state.players[state.currentTurn].name}. Перша карта: ${RANK_LABELS[firstCard.rank]}${SUITS[firstCard.suit].symbol}`);
     }
 
     async function startNextRound(isFirst = false) {
@@ -2699,6 +2751,7 @@
       setupNewRoundState(isFirst);
       hotseatScreenLocked = false;
       updateUI();
+      if (state.players[state.currentTurn]?.isBot) scheduleBotTurn();
     }
 
     function confirmHotseatReady() {
@@ -2884,6 +2937,9 @@
      */
     async function executePlayCards(playerIdx, cards, botChosenSuit = null) {
       const player = state.players[playerIdx];
+      const previousTopCard = getTopDiscard();
+      state.bridgeAvailable = false;
+      state.bridgeCallerIndex = null;
 
       for (const c of cards) {
         const handIdx = player.hand.findIndex(hc => hc.id === c.id);
@@ -2891,6 +2947,12 @@
           player.hand.splice(handIdx, 1);
         }
         state.discard.push(c);
+      }
+      const lastFourAtTable = state.discard.slice(-4);
+      if (lastFourAtTable.length === 4 && lastFourAtTable.every(c => c.rank === lastFourAtTable[0].rank)) {
+        state.bridgeAvailable = true;
+        state.bridgeCallerIndex = playerIdx;
+        addLog(`${player.name} може оголосити БРИДЖ: на столі чотири ${RANK_LABELS[lastFourAtTable[0].rank]}!`);
       }
 
       state.orderedSuit = null;
@@ -2915,8 +2977,7 @@
       if (topCard.rank === '6' && rules.sixRule === 'cover') {
         state.mustCoverSix = true;
         if (finishedRound) {
-          await finishRound(playerIdx, 0);
-          return;
+          addLog(`${player.name} не може завершити раунд на 6 — мусить добрати й накрити її.`);
         }
         addLog(`${player.name} має накрити шістку!`);
         if (gameMode === 'online') await pushOnlineState();
@@ -2927,7 +2988,8 @@
         state.mustCoverSix = false;
       }
 
-      const spadeCards = cards.filter(c => isSpadeThreatCard(c));
+      const spadeCards = cards.filter(c => isSpadeThreatCard(c) &&
+        (!rules.spadeSameRank || (previousTopCard && c.rank === previousTopCard.rank)));
       if (spadeCards.length > 0) {
         state.pendingDraw += rules.spadeDraw * spadeCards.length;
         state.pendingSkipAfterDraw = rules.spadeSkip;
@@ -2959,7 +3021,7 @@
         addLog(`Туз! Пропуск ходу (${cards.length}).`);
       }
 
-      if (finishedRound) {
+      if (finishedRound && !(topCard.rank === '6' && rules.sixRule === 'cover')) {
         await finishRound(playerIdx, finishedWildCount);
         return;
       }
@@ -2989,6 +3051,14 @@
       SoundFX.suitOrder();
       addLog(`${state.players[pIdx].name} замовляє масть: ${SUITS[suit].symbol} (${SUITS[suit].name})`);
       await advanceTurn(1);
+    }
+
+    async function sayBridge() {
+      if (!state.bridgeAvailable || state.bridgeCallerIndex == null || state.isRoundOver) return;
+      const caller = state.bridgeCallerIndex;
+      state.bridgeAvailable = false;
+      addLog(`${state.players[caller].name} оголошує БРИДЖ! Раунд завершено.`);
+      await finishRound(caller, 0);
     }
 
     async function applyPendingPenaltyToPlayer(playerIdx) {
@@ -3030,6 +3100,7 @@
       state.currentTurn = (state.currentTurn + steps) % total;
       state.hasDrawnThisTurn = false;
       state.selectedCardIds = [];
+      state.turnStartedAt = Date.now();
 
       if (gameMode === 'online') {
         await pushOnlineState();
@@ -3189,6 +3260,7 @@
           }
         } else {
           roundPoints = p.hand.reduce((sum, c) => sum + getCardPoints(c), 0);
+          roundPoints *= Math.max(1, state.roundMultiplier || 1);
         }
 
         p.totalScore += roundPoints;
@@ -3217,6 +3289,11 @@
         });
       });
 
+      const candidates = state.players.map((p, idx) => ({ idx, points: summaryRows[idx].roundPoints }))
+        .filter(row => row.idx !== winnerIdx);
+      candidates.sort((a, b) => b.points - a.points);
+      if (candidates.length) state.dealerIndex = candidates[0].idx;
+
       state.roundSummaryRows = summaryRows;
       state.matchOver = Boolean(matchLoser);
 
@@ -3225,7 +3302,7 @@
         state.roundSummarySubtitle = `${matchLoser.name} перевищив ліміт у ${rules.scoreLimit} очок і програв матч!`;
       } else {
         state.roundSummaryTitle = `РАУНД #${state.roundNumber} ЗАВЕРШЕНО`;
-        state.roundSummarySubtitle = `Переможець раунду: ${winner.name}!`;
+        state.roundSummarySubtitle = `Переможець раунду: ${winner.name}! Наступну здачу виконує ${state.players[state.dealerIndex]?.name || 'переможець'} — той, хто набрав найбільше штрафних очок.`;
       }
 
       if (gameMode === 'online') {
@@ -3279,6 +3356,16 @@
      */
     function updateUI() {
       if (!state.players || state.players.length === 0) return;
+      if (!turnClockPaintTimer) {
+        turnClockPaintTimer = setInterval(() => {
+          const badge = document.getElementById('turnTimerBadge');
+          const active = state.players[state.currentTurn];
+          if (!badge || gameMode !== 'online' || !active || active.isBot || state.isRoundOver) return;
+          const seconds = Math.max(0, Math.ceil(((Number(state.turnStartedAt) || Date.now()) + 30000 - Date.now()) / 1000));
+          badge.textContent = `ЧАС НА ХІД: ${seconds} СЕК.`;
+          badge.style.color = seconds <= 5 ? '#fb7185' : '#fcd34d';
+        }, 1000);
+      }
 
       document.getElementById('lblRoundNum').textContent = state.roundNumber;
       document.getElementById('lblScoreLimit').textContent = rules.scoreLimit;
@@ -3319,6 +3406,16 @@
       const human = state.players[myIdx] || state.players[0];
       const activePlayer = state.players[state.currentTurn];
       const isHumanTurn = isMyTurnNow();
+      const timerBadge = document.getElementById('turnTimerBadge');
+      if (timerBadge) {
+        const onlineTimedHuman = gameMode === 'online' && activePlayer && !activePlayer.isBot && !state.isRoundOver;
+        timerBadge.classList.toggle('hidden', !onlineTimedHuman);
+        if (onlineTimedHuman) {
+          const seconds = Math.max(0, Math.ceil(((Number(state.turnStartedAt) || Date.now()) + 30000 - Date.now()) / 1000));
+          timerBadge.textContent = `ЧАС НА ХІД: ${seconds} СЕК.`;
+          timerBadge.style.color = seconds <= 5 ? '#fb7185' : '#fcd34d';
+        }
+      }
 
       const turnBanner = document.getElementById('turnBanner');
       if (activePlayer) {
@@ -3397,6 +3494,8 @@
       const btnPlay = document.getElementById('btnPlaySelected');
       const btnDraw = document.getElementById('btnDrawCard');
       const btnPass = document.getElementById('btnPassTurn');
+      const btnBridge = document.getElementById('btnBridge');
+      if (btnBridge) btnBridge.classList.toggle('hidden', !(state.bridgeAvailable && state.bridgeCallerIndex === myIdx));
 
       if (rules.multiPlay && state.selectedCardIds.length > 0 && isHumanTurn) {
         btnPlay.classList.remove('hidden');
@@ -3475,6 +3574,8 @@
 
       document.getElementById('activeRulesSummary').innerHTML = `
         <div>• Ліміт очок: <b>${rules.scoreLimit}</b> (${rules.exactReset ? 'рівно = 0' : 'без скидання'})</div>
+        <div>• Туз (A): <b>${rules.acePoints} очок</b>; множник колоди <b>${rules.deckMultiplier ? 'подвоюється' : 'без змін'}</b></div>
+        <div>• Пікова загроза: <b>${rules.spadeSameRank ? 'спрацьовує лише на ту саму гідність' : 'спрацьовує при звичайному накритті'}</b></div>
         <div>• Шістка (6): <b>${rules.sixRule === 'cover' ? 'обов’язково накривати' : 'звичайна'}</b></div>
         <div>• Сімка (7): <b>+${rules.sevenDraw} карт</b> (${rules.sevenSkip ? 'пропуск ходу' : 'без пропуску'})</div>
         <div>• Вісімка (8): <b>+${rules.eightDraw} карт</b> (${rules.eightSkip ? 'пропуск ходу' : 'без пропуску'})</div>
@@ -3483,7 +3584,7 @@
         <div>• Пікова загроза: <b>${spadeMap[rules.spadeThreat]}</b> (+${rules.spadeDraw} карт, ${rules.spadeSkip ? 'пропуск' : 'без пропуску'})</div>
         <div>• Туз (A): <b>${rules.aceSkip ? 'пропуск ходу' : 'звичайна карта'}</b></div>
         <div>• Фініш на карту замовлення: <b>${bonusText}</b></div>
-        <div>• Скидання однакових: <b>${rules.multiPlay ? 'Так' : 'Ні'}</b></div>
+        <div>• Можна покласти кілька однакових карт: <b>Так</b></div>
       `;
       modal.classList.remove('hidden');
     }
@@ -3498,6 +3599,7 @@
 
     function returnToMenuDirect() {
       if (state.botTimer) clearTimeout(state.botTimer);
+      clearOnlineTurnTimer();
       if (onlineUnsubscribe) {
         try { onlineUnsubscribe(); } catch (e) {}
         onlineUnsubscribe = null;
@@ -3540,6 +3642,7 @@
       startNextRound,
       confirmHotseatReady,
       toggleSelectCard,
+      sayBridge,
       handlePlaySelectedCards,
       handlePlayerDrawClick,
       handlePlayerPassClick,
@@ -3658,14 +3761,6 @@
           safeCall('applyPreset', 'classic');
           return;
         }
-        if (text.indexOf('ХАРДКОР') !== -1) {
-          safeCall('applyPreset', 'hardcore');
-          return;
-        }
-        if (text.indexOf('БЕЗУМСТВО') !== -1) {
-          safeCall('applyPreset', 'chaos');
-          return;
-        }
 
         // Верхня панель і модальні вікна
         if (id === 'btnSoundToggle' || text.indexOf('ЗВУК:') !== -1) {
@@ -3748,6 +3843,10 @@
         }
 
         // Дії під час ходу в грі
+        if (id === 'btnBridge' || text.indexOf('БРИДЖ') !== -1) {
+          safeCall('sayBridge');
+          return;
+        }
         if (id === 'btnPlaySelected' || text.indexOf('ПОКЛАСТИ') !== -1) {
           safeCall('handlePlaySelectedCards');
           return;
