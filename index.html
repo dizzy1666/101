@@ -3761,6 +3761,10 @@
           safeCall('applyPreset', 'classic');
           return;
         }
+        if (text.indexOf('БРОВАРСЬКИЙ БРИДЖ') !== -1) {
+          safeCall('applyPreset', 'browary');
+          return;
+        }
 
         // Верхня панель і модальні вікна
         if (id === 'btnSoundToggle' || text.indexOf('ЗВУК:') !== -1) {
