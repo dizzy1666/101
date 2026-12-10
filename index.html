@@ -954,6 +954,277 @@
     </div>
   </main>
 
+  <!-- ЕКРАН 1.5: ОНЛАЙН ЛОБІ ОЧІКУВАННЯ КІМНАТИ -->
+  <section id="screenOnlineLobby" class="hidden lobby-container">
+    <div class="pixel-box-gold panel-pad">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-700 pb-3">
+        <div>
+          <h2 class="text-sm sm:text-base text-amber-300">ОНЛАЙН КІМНАТА</h2>
+          <p class="text-[9px] text-stone-300 mt-1">Поділіться кодом кімнати з друзями (до 4 гравців)</p>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-950 border-2 border-amber-400 px-3 py-2">
+          <span class="text-[9px] text-slate-400">КОД:</span>
+          <span id="lobbyRoomCodeDisplay" class="lobby-code">----</span>
+          <button onclick="copyRoomCode()" class="pixel-btn bg-slate-700 text-white text-[8px] px-2 py-1 ml-1">КОПІЯ</button>
+        </div>
+      </div>
+
+      <!-- Список учасників лобі -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[10px] text-sky-300">УЧАСНИКИ В КІМНАТІ (<span id="lobbyPlayersCount">1</span>/4):</div>
+        <div id="lobbyPlayersList" class="bots-area">
+          <!-- Рендериться JS -->
+        </div>
+      </div>
+
+      <!-- Керування ботами в лобі (тільки для хоста) -->
+      <div id="lobbyHostControls" class="hidden sub-panel-purple">
+        <span class="text-[9px] text-slate-300">Додати або прибрати ШІ-бота:</span>
+        <div class="flex gap-2">
+          <button onclick="lobbyAddBot()" class="pixel-btn bg-sky-600 text-white text-[9px] px-3 py-2">+ ДОДАТИ БОТА</button>
+          <button onclick="lobbyRemoveBot()" class="pixel-btn bg-slate-700 text-white text-[9px] px-3 py-2">- ПРИБРАТИ БОТА</button>
+        </div>
+      </div>
+
+      <!-- Кнопки старту або виходу -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <button onclick="leaveOnlineRoom()" class="pixel-btn bg-rose-700 text-white text-[10px] px-4 py-3">
+          ◄ ПОКИНУТИ КІМНАТУ
+        </button>
+        <button id="btnLobbyStartMatch" onclick="hostStartOnlineMatch()" class="hidden pixel-btn bg-emerald-500">
+          ► РОЗПОЧАТИ МАТЧ ◄
+        </button>
+        <div id="lobbyWaitingText" class="lobby-waiting">
+          Очікування запуску гри хостом...
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ЕКРАН 2: ІГРОВИЙ СТІЛ -->
+  <section id="screenGame" class="hidden game-container">
+
+    <!-- Зона суперників (зверху) -->
+    <div id="botsArea" class="bots-area">
+      <!-- Рендериться динамічно через JS -->
+    </div>
+
+    <!-- Центральний стіл: Колода, Скидання, Індикатори та Лог -->
+    <div class="center-table-area">
+
+      <!-- Панель статусу та підказок -->
+      <div class="pixel-box status-panel">
+        <div class="section-header-row">
+          <span>РАУНД #<span id="lblRoundNum">1</span></span>
+          <span>ЛІМІТ: <span id="lblScoreLimit">101</span></span>
+        </div>
+
+        <div id="turnBanner" class="text-[10px] sm:text-xs text-amber-300 leading-snug min-h-[28px]">
+          Ваш хід! Оберіть карту.
+        </div>
+
+        <div id="penaltyBanner" class="hidden bg-rose-950 border-2 border-rose-500 px-2.5 py-1.5 text-[9px] sm:text-[10px] text-rose-300">
+          ШТРАФ: +0 КАРТ!
+        </div>
+
+        <div id="coverSixBanner" class="hidden bg-amber-950 border-2 border-amber-400 px-2.5 py-1.5 text-[9px] text-amber-300">
+          ОБОВ'ЯЗКОВО НАКРИТИ 6!
+        </div>
+      </div>
+
+      <!-- Колода та Стос скидання -->
+      <div class="piles-wrapper">
+        <!-- Колода добору -->
+        <div class="pile-col">
+          <div id="deckPile" onclick="handlePlayerDrawClick()" class="playing-card card-back cursor-pointer hover:scale-105 transition-transform flex items-center justify-center">
+            <span id="lblDeckCount" class="bg-black/80 text-amber-300 text-[10px] px-2 py-1 border border-amber-400">
+              36
+            </span>
+          </div>
+          <span class="text-[8px] sm:text-[9px] text-slate-300">КОЛОДА</span>
+        </div>
+
+        <!-- Стос скидання (Відбій) -->
+        <div class="flex flex-col items-center gap-1.5 relative">
+          <div id="discardPile" class="playing-card">
+            <!-- Верхня карта стосу -->
+          </div>
+          <span class="text-[8px] sm:text-[9px] text-slate-300">ВІДБІЙ</span>
+
+          <!-- Індикатор замовленої масті -->
+          <div id="orderedSuitBadge" class="hidden absolute -top-3 -right-4 bg-slate-950 border-2 border-amber-400 px-2 py-1 text-[10px] shadow-[2px_2px_0_#000]">
+            МАСТЬ: <span id="orderedSuitSymbol" class="text-sm">♠</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Лог останніх дій + швидкий онлайн-чат/емоції -->
+      <div class="pixel-box log-panel">
+        <div class="section-header-row">
+          <span class="text-[9px] text-amber-400">ЖУРНАЛ ТА ЕМОЦІЇ</span>
+          <span id="inGameRoomBadge" class="hidden room-badge">КІМНАТА: ----</span>
+        </div>
+        <div id="gameLogList" class="log-list">
+          <div>• Партія розпочалась!</div>
+        </div>
+        <!-- Панель швидких емоцій для мультиплеєру -->
+        <div id="quickEmotesBar" class="hidden emotes-row">
+          <button onclick="sendQuickEmote('ПРИВІТ!')" class="pixel-btn bg-slate-800 text-amber-300 text-[8px] px-1.5 py-1 flex-1">ПРИВІТ</button>
+          <button onclick="sendQuickEmote('НУ ДАВАЙ!')" class="pixel-btn bg-slate-800 text-sky-300 text-[8px] px-1.5 py-1 flex-1">ДАВАЙ!</button>
+          <button onclick="sendQuickEmote('ОЙ-ОЙ!')" class="pixel-btn bg-slate-800 text-rose-400 text-[8px] px-1.5 py-1 flex-1">ОЙ-ОЙ</button>
+          <button onclick="sendQuickEmote('ГГ!')" class="pixel-btn bg-slate-800 text-emerald-400 text-[8px] px-1.5 py-1 flex-1">ГГ!</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Зона гравця (знизу) -->
+    <div id="playerZone" class="pixel-box player-zone">
+      <div class="player-header-row">
+        <div class="flex items-center gap-2.5">
+          <div id="playerAvatar" class="w-8 h-8 bg-emerald-500 border-2 border-black flex items-center justify-center text-black text-xs font-bold">
+            ВИ
+          </div>
+          <div>
+            <div class="text-[10px] sm:text-xs text-white flex items-center gap-2">
+              <span id="lblLocalPlayerName">ГРАВЕЦЬ</span>
+              <span id="playerActiveTag" class="bg-amber-400 text-black px-1.5 py-0.5 text-[8px]">ВАШ ХІД</span>
+            </div>
+            <div class="text-[9px] text-amber-300 mt-0.5">
+              РАХУНОК: <span id="lblPlayerScore">0</span> / <span id="lblPlayerLimit">101</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Кнопки дій гравця -->
+        <div class="player-actions-row">
+          <button id="btnPlaySelected" onclick="handlePlaySelectedCards()" class="hidden pixel-btn bg-emerald-500 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
+            ПОКЛАСТИ (<span id="lblSelectedCount">0</span>)
+          </button>
+          <button id="btnDrawCard" onclick="handlePlayerDrawClick()" class="pixel-btn bg-sky-500 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
+            ВЗЯТИ КАРТУ
+          </button>
+          <button id="btnPassTurn" onclick="handlePlayerPassClick()" class="hidden pixel-btn bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] px-3 py-2">
+            ПАС
+          </button>
+        </div>
+      </div>
+
+      <!-- Карти в руці гравця -->
+      <div id="playerHand" class="player-hand-row">
+        <!-- Рендериться JS -->
+      </div>
+    </div>
+
+  </section>
+
+  <!-- МОДАЛЬНЕ ВІКНО ВИБОРУ МАСТІ (ДЛЯ СПЕЦКАРТИ ЗАМОВЛЕННЯ) -->
+  <div id="suitPickerModal" class="hidden modal-backdrop">
+    <div class="pixel-box-gold modal-card">
+      <h3 class="text-xs sm:text-sm text-amber-300">ЗАМОВТЕ НОВУ МАСТЬ</h3>
+      <p class="text-[9px] text-stone-300 leading-relaxed">Оберіть масть, якою має ходити наступний гравець:</p>
+      <div class="suit-grid">
+        <button onclick="confirmSuitChoice('S')" class="pixel-btn bg-slate-100 text-slate-950 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♠</span>
+          <span>ПІКА</span>
+        </button>
+        <button onclick="confirmSuitChoice('C')" class="pixel-btn bg-slate-100 text-slate-950 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♣</span>
+          <span>ТРЕФА</span>
+        </button>
+        <button onclick="confirmSuitChoice('H')" class="pixel-btn bg-slate-100 text-rose-600 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♥</span>
+          <span>ЧИРВА</span>
+        </button>
+        <button onclick="confirmSuitChoice('D')" class="pixel-btn bg-slate-100 text-rose-600 py-3 px-2 text-xs flex flex-col items-center gap-1">
+          <span class="text-xl">♦</span>
+          <span>БУБНА</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО РЕЗУЛЬТАТІВ РАУНДУ / МАТЧУ -->
+  <div id="roundResultModal" class="hidden modal-backdrop">
+    <div class="pixel-box modal-card-lg">
+      <h3 id="resultModalTitle" class="result-title">РАУНД ЗАВЕРШЕНО!</h3>
+      <p id="resultModalSubtitle" class="result-subtitle"></p>
+
+      <div class="bg-slate-950 border-2 border-slate-700 p-3 overflow-x-auto">
+        <table class="result-table">
+          <thead>
+            <tr class="text-slate-400 border-b-2 border-slate-800">
+              <th class="pb-2">ГРАВЕЦЬ</th>
+              <th class="pb-2">КАРТИ</th>
+              <th class="pb-2">+ОЧКИ</th>
+              <th class="pb-2">ВСЬОГО</th>
+            </tr>
+          </thead>
+          <tbody id="resultTableBody" class="result-table-body">
+            <!-- Заповнюється JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3 pt-1">
+        <button id="btnNextRound" onclick="startNextRound()" class="pixel-btn bg-emerald-500">
+          НАСТУПНИЙ РАУНД ►
+        </button>
+        <button id="btnRestartMatch" onclick="startLocalOrSoloMatch()" class="hidden pixel-btn bg-amber-400">
+          НОВА ГРА
+        </button>
+        <button onclick="returnToMenuDirect()" class="pixel-btn bg-slate-600 text-white text-[10px] sm:text-xs px-4 py-3">
+          В МЕНЮ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕГЛЯДУ АКТИВНИХ ПРАВИЛ ПІД ЧАС ГРИ -->
+  <div id="activeRulesModal" class="hidden modal-backdrop">
+    <div class="pixel-box modal-card">
+      <div class="flex items-center justify-between border-b-2 border-slate-700 pb-2">
+        <h3 class="text-xs text-sky-400">АКТИВНІ ПРАВИЛА ПАРТІЇ</h3>
+        <button onclick="toggleRulesPreviewModal(false)" class="pixel-btn bg-rose-600 text-white text-[9px] px-2 py-1">X</button>
+      </div>
+      <div id="activeRulesSummary" class="rules-summary">
+        <!-- Заповнюється JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ПЕРЕДАЧІ ПРИСТРОЮ (ДЛЯ ЛОКАЛЬНОЇ ГРИ HOT-SEAT) -->
+  <div id="hotseatPassModal" class="hidden modal-backdrop">
+    <div class="pixel-box-gold modal-card">
+      <div class="text-xs text-amber-400">ПЕРЕДАЙТЕ ПРИСТРІЙ</div>
+      <div id="hotseatNextPlayerName" class="hotseat-player-name">ГРАВЕЦЬ 2</div>
+      <p class="text-[9px] text-stone-300 leading-relaxed">
+        Щоб суперники не підглядали ваші карти, натисніть кнопку нижче, коли будете готові зробити хід.
+      </p>
+      <button onclick="confirmHotseatReady()" class="pixel-btn bg-emerald-500 text-slate-950 text-xs py-3.5 px-6">
+        Я ГОТОВИЙ — ПОКАЗАТИ КАРТИ
+      </button>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ПІДТВЕРДЖЕННЯ ВИХОДУ В МЕНЮ (ЗАМІСТЬ confirm()) -->
+  <div id="confirmExitModal" class="hidden modal-backdrop">
+    <div class="pixel-box modal-card">
+      <h3 class="text-xs text-rose-400">ВИЙТИ В МЕНЮ?</h3>
+      <p class="text-[9px] text-slate-300 leading-relaxed">Поточний прогрес партії буде втрачено.</p>
+      <div class="flex justify-center gap-3">
+        <button onclick="returnToMenuDirect()" class="pixel-btn bg-rose-600 text-white text-[10px] px-4 py-2.5">
+          ТАК, ВИЙТИ
+        </button>
+        <button onclick="closeConfirmExit()" class="pixel-btn bg-slate-600 text-white text-[10px] px-4 py-2.5">
+          СКАСУВАТИ
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+
   <script>
     let onlineRoomCode = null;
     let isRoomHost = false;
@@ -3323,8 +3594,14 @@
   <!-- АВАРІЙНИЙ ЗАХИСТ КНОПОК ДЛЯ DISCORD ACTIVITY (ПРАЦЮЄ ЗАВЖДИ) -->
   <script>
     (function () {
+      let activeClickEvent = null;
+
       function safeCall(fnName, arg) {
         if (typeof window[fnName] === 'function') {
+          if (activeClickEvent) {
+            activeClickEvent.stopPropagation();
+            activeClickEvent = null;
+          }
           return window[fnName](arg);
         }
       }
@@ -3343,6 +3620,7 @@
       document.addEventListener('click', function (ev) {
         const target = ev.target && ev.target.closest ? ev.target.closest('button') : null;
         if (!target || target.disabled) return;
+        activeClickEvent = ev;
 
         const id = target.id || '';
         const text = (target.textContent || '').trim().toUpperCase();
@@ -3500,6 +3778,7 @@
           safeCall('returnToMenuDirect');
           return;
         }
+        activeClickEvent = null;
       }, true);
     })();
   </script>
