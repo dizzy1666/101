@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>101 — Піксельна Карткова Гра v1.3.4</title>
+  <title>101 — Піксельна Карткова Гра v1.3.5</title>
   <!-- Піксельний шрифт з підтримкою кирилиці (з безпечним моноширинним фолбеком для Discord CSP) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -715,7 +715,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-        <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.4</span></h1>
+          <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.5</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -779,7 +779,8 @@
         <div class="online-controls-grid">
           <div>
             <label style="display: block; font-size: 8px; color: #7dd3fc; margin-bottom: 6px;">ВАШ НІКНЕЙМ:</label>
-            <input id="inpPlayerNick" type="text" maxlength="12" value="ГРАВЕЦЬ" placeholder="Введіть ім'я" class="pixel-input" style="width: 100%; text-transform: uppercase;" />
+            <input id="inpPlayerNick" type="text" maxlength="32" value="ГРАВЕЦЬ" placeholder="Ім'я в Discord для аватара" class="pixel-input" style="width: 100%; text-transform: uppercase;" />
+            <small style="display:block;font-size:7px;color:#94a3b8;margin-top:5px;">Щоб показати аватар, введіть свій Discord username або display name.</small>
           </div>
           <div>
             <button onclick="createOnlineRoom()" class="pixel-btn bg-emerald-500" style="width: 100%; font-size: 9px; padding: 9px 10px;">
@@ -957,9 +958,10 @@
           <option value="5">+5 карт</option>
         </select>
       </div>
+      <div class="rule-row"><label>Очки за 6, 7, 8 і 9:</label><select id="cfgLowCardsPoints" onchange="saveRulesFromUI()" class="pixel-select"><option value="face">Нараховувати за номіналом</option><option value="zero">Не нараховувати</option></select></div>
       <div class="rule-row"><label>Туз (A) — очки:</label><select id="cfgAcePoints" onchange="saveRulesFromUI()" class="pixel-select"><option value="11">11 очок</option><option value="15">15 очок</option></select></div>
       <div class="rule-row"><label>Кратність після перевороту колоди:</label><select id="cfgDeckMultiplier" onchange="saveRulesFromUI()" class="pixel-select"><option value="false">Не підвищується</option><option value="true">Подвоюється щоразу</option></select></div>
-      <div class="rule-row"><label>Пікова загроза лише на ту саму гідність:</label><select id="cfgSpadeSameRank" onchange="saveRulesFromUI()" class="pixel-select"><option value="true">Так</option><option value="false">Ні</option></select></div>
+      <div class="rule-row"><label>Пікова загроза діє лише на карту такого самого номіналу:</label><select id="cfgSpadeSameRank" onchange="saveRulesFromUI()" class="pixel-select"><option value="true">Так</option><option value="false">Ні</option></select></div>
     </div>
 
     <div class="start-btn-wrap" id="startSoloHotseatWrap">
@@ -1161,6 +1163,16 @@
     </div>
   </div>
 
+  <div id="penaltyDistributionModal" class="hidden modal-backdrop">
+    <div class="pixel-box-gold modal-card">
+      <h3 class="text-xs sm:text-sm text-amber-300">РОЗПОДІЛ ШТРАФУ</h3>
+      <p id="penaltyDistributionText" class="text-[9px] text-stone-300 leading-relaxed">Оберіть, як розподілити штраф за кілька карт 7 або 8.</p>
+      <button id="btnPenaltySingle" onclick="resolvePenaltyDistribution('single')" class="pixel-btn bg-sky-600 text-white text-[9px] px-3 py-3">УВЕСЬ ШТРАФ — НАСТУПНОМУ ГРАВЦЮ</button>
+      <button id="btnPenaltySplit" onclick="resolvePenaltyDistribution('split')" class="pixel-btn bg-emerald-600 text-white text-[9px] px-3 py-3">РОЗПОДІЛИТИ ПОРОВНУ МІЖ СУПЕРНИКАМИ</button>
+      <p class="text-[8px] text-stone-400">У другому варіанті кожен суперник бере свою частину штрафу та пропускає хід.</p>
+    </div>
+  </div>
+
   <!-- МОДАЛЬНЕ ВІКНО РЕЗУЛЬТАТІВ РАУНДУ / МАТЧУ -->
   <div id="roundResultModal" class="hidden modal-backdrop">
     <div class="pixel-box modal-card-lg">
@@ -1276,9 +1288,9 @@
       '8': 8,
       '9': 9,
       '10': 10,
-      'J': 2,
-      'Q': 3,
-      'K': 4,
+      'J': 20,
+      'Q': 10,
+      'K': 10,
       'A': 11
     };
 
@@ -1405,6 +1417,7 @@
       turnStartedAt: 0,
       bridgeAvailable: false,
       bridgeCallerIndex: null,
+      pendingPenaltyChoice: null,
       roundSummaryRows: [],
       roundSummaryTitle: '',
       roundSummarySubtitle: ''
@@ -1413,7 +1426,7 @@
     function getCardPoints(card) {
       if (!card) return 0;
       if (card.rank === 'A') return Number(rules.acePoints || 11);
-      if (rules.lowCardsPoints === 'zero' && ['6', '7', '8'].includes(card.rank)) {
+      if (rules.lowCardsPoints === 'zero' && ['6', '7', '8', '9'].includes(card.rank)) {
         return 0;
       }
       return POINTS_MAP[card.rank] || 0;
@@ -1618,6 +1631,61 @@
     let onlineTurnTimerKey = null;
     let turnClockPaintTimer = null;
     let lastRoomUpdatedAt = 0;
+    let lastOnlineRoomData = null;
+    let discordSdk = null;
+    const discordParticipantsById = new Map();
+
+    function buildDiscordAvatarUrl(participant) {
+      if (!participant || !participant.id) return '';
+      const id = encodeURIComponent(String(participant.id));
+      const cdnPrefix = IS_DISCORD_ACTIVITY ? '/discordcdn' : 'https://cdn.discordapp.com';
+      if (participant.avatar) {
+        return `${cdnPrefix}/avatars/${id}/${encodeURIComponent(participant.avatar)}.png?size=64`;
+      }
+      try {
+        const defaultIndex = (BigInt(participant.id) >> 22n) % 6n;
+        return `${cdnPrefix}/embed/avatars/${defaultIndex}.png?size=64`;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function findDiscordAvatarByName(name) {
+      const normalized = String(name || '').trim().toLocaleLowerCase();
+      if (!normalized) return '';
+      for (const user of discordParticipantsById.values()) {
+        const candidates = [user.username, user.global_name].filter(Boolean)
+          .map(value => String(value).trim().toLocaleLowerCase());
+        if (candidates.includes(normalized)) return buildDiscordAvatarUrl(user);
+      }
+      return '';
+    }
+
+    function renderPlayerAvatar(player, badgeText, size) {
+      const avatarUrl = player && typeof player.avatarUrl === 'string' &&
+        (player.avatarUrl.startsWith('/discordcdn/') || player.avatarUrl.startsWith('https://cdn.discordapp.com/'))
+        ? player.avatarUrl
+        : findDiscordAvatarByName(player && player.name);
+      if (!avatarUrl) return badgeText;
+      return `<img src="${avatarUrl}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:cover;border:2px solid #000;image-rendering:auto;" referrerpolicy="no-referrer">`;
+    }
+
+    async function refreshDiscordParticipants() {
+      if (!discordSdk) return;
+      try {
+        const { participants = [] } = await discordSdk.commands.getActivityInstanceConnectedParticipants();
+        discordParticipantsById.clear();
+        participants.forEach(user => {
+          if (user && user.id) discordParticipantsById.set(String(user.id), user);
+        });
+        if (lastOnlineRoomData && lastOnlineRoomData.status === 'lobby') {
+          renderOnlineLobby(lastOnlineRoomData);
+        }
+        updateUI();
+      } catch (err) {
+        console.warn('Discord participant avatars unavailable:', err);
+      }
+    }
 
     function formatDbError(err, fallbackMsg) {
       if (!err) return fallbackMsg;
@@ -2207,6 +2275,7 @@
         lobbyPlayers: data.lobby_players || data.lobbyPlayers || [],
         gameState: data.game_state || data.gameState || null
       };
+      lastOnlineRoomData = normalizedData;
 
       if (normalizedData.status === 'lobby') {
         document.getElementById('screenGame')?.classList.add('hidden');
@@ -2325,8 +2394,8 @@
         const typeLabel = p.isBot ? 'ШІ-БОТ' : 'ГРАВЕЦЬ';
         listEl.innerHTML += `
           <div class="pixel-box" style="padding: 10px; display: flex; align-items: center; gap: 10px;">
-            <div style="width: 30px; height: 30px; background: ${p.avatarColor}; border: 2px solid #000; display: flex; align-items: center; justify-content: center; color: #000; font-size: 10px; font-weight: bold;">
-              ${p.isBot ? 'ШІ' : idx + 1}
+            <div style="width: 30px; height: 30px; background: ${p.avatarColor}; border: 2px solid #000; display: flex; align-items: center; justify-content: center; color: #000; font-size: 10px; font-weight: bold; overflow:hidden;">
+              ${renderPlayerAvatar(p, p.isBot ? 'ШІ' : idx + 1, 30)}
             </div>
             <div>
               <div style="font-size: 9px; color: #fff; display: flex; align-items: center;">${p.name} ${isHostBadge}</div>
@@ -2481,7 +2550,8 @@
         roundMultiplier: state.roundMultiplier || 1,
         turnStartedAt: state.turnStartedAt || Date.now(),
         bridgeAvailable: Boolean(state.bridgeAvailable),
-        bridgeCallerIndex: state.bridgeCallerIndex
+        bridgeCallerIndex: state.bridgeCallerIndex,
+        pendingPenaltyChoice: state.pendingPenaltyChoice || null
       };
       try {
         const nowTs = Date.now();
@@ -2515,6 +2585,10 @@
       onlineTurnTimerKey = key;
       onlineTurnTimer = setTimeout(async () => {
         if (state.isRoundOver || gameMode !== 'online' || !isRoomHost || key !== onlineTurnTimerKey) return;
+        if (state.pendingPenaltyChoice) {
+          await resolvePenaltyDistribution('single', true);
+          return;
+        }
         const player = state.players[state.currentTurn];
         if (!player || player.isBot) return;
         let drawn = 0;
@@ -2703,6 +2777,7 @@
       state.roundMultiplier = 1;
       state.bridgeAvailable = false;
       state.bridgeCallerIndex = null;
+      state.pendingPenaltyChoice = null;
       if (state.dealerIndex == null) state.dealerIndex = Math.max(0, state.players.length - 1);
       state.currentTurn = (state.dealerIndex + 1) % state.players.length;
       state.turnStartedAt = Date.now();
@@ -2988,8 +3063,15 @@
         state.mustCoverSix = false;
       }
 
-      const spadeCards = cards.filter(c => isSpadeThreatCard(c) &&
-        (!rules.spadeSameRank || (previousTopCard && c.rank === previousTopCard.rank)));
+      let cardUnderThreat = previousTopCard;
+      const spadeCards = [];
+      for (const c of cards) {
+        if (isSpadeThreatCard(c) &&
+            (!rules.spadeSameRank || (cardUnderThreat && c.rank === cardUnderThreat.rank))) {
+          spadeCards.push(c);
+        }
+        cardUnderThreat = c;
+      }
       if (spadeCards.length > 0) {
         state.pendingDraw += rules.spadeDraw * spadeCards.length;
         state.pendingSkipAfterDraw = rules.spadeSkip;
@@ -3019,6 +3101,27 @@
       if (topCard.rank === 'A' && rules.aceSkip) {
         skipSteps = 1 + cards.length;
         addLog(`Туз! Пропуск ходу (${cards.length}).`);
+      }
+
+      if (finishedRound && state.pendingDraw > 0) {
+        const taken = await drawPenaltyCards(playerIdx, state.pendingDraw);
+        addLog(`${player.name} завершує штрафним ходом і спершу бере ${taken} штрафні карти.`);
+        state.pendingDraw = 0;
+        state.pendingSkipAfterDraw = false;
+        state.pendingDrawType = null;
+        state.pendingPenaltyChoice = null;
+        await finishRound(playerIdx, finishedWildCount);
+        return;
+      }
+
+      const multiPenaltyMove = cards.length > 1 && ['7', '8'].includes(topCard.rank) &&
+        state.pendingDraw > 0;
+      if (multiPenaltyMove && !player.isBot) {
+        state.pendingPenaltyChoice = { playerIdx, rank: topCard.rank };
+        state.turnStartedAt = Date.now();
+        if (gameMode === 'online') await pushOnlineState();
+        else updateUI();
+        return;
       }
 
       if (finishedRound && !(topCard.rank === '6' && rules.sixRule === 'cover')) {
@@ -3061,26 +3164,65 @@
       await finishRound(caller, 0);
     }
 
+    async function drawPenaltyCards(playerIdx, count) {
+      const player = state.players[playerIdx];
+      let actuallyDrawn = 0;
+      for (let i = 0; i < count; i++) {
+        const card = drawOneFromDeck();
+        if (!card) break;
+        player.hand.push(card);
+        actuallyDrawn++;
+      }
+      if (actuallyDrawn) SoundFX.cardDraw();
+      return actuallyDrawn;
+    }
+
+    async function resolvePenaltyDistribution(mode, force = false) {
+      const choice = state.pendingPenaltyChoice;
+      if (!choice || (!force && choice.playerIdx !== getControlledPlayerIndex()) || state.isRoundOver) return;
+      const chooserIdx = choice.playerIdx;
+      const totalPenalty = state.pendingDraw;
+      state.pendingPenaltyChoice = null;
+      document.getElementById('penaltyDistributionModal')?.classList.add('hidden');
+
+      if (mode === 'split' && totalPenalty > 0) {
+        const recipients = state.players.map((_, idx) => (chooserIdx + 1 + idx) % state.players.length)
+          .filter(idx => idx !== chooserIdx)
+          .slice(0, Math.min(totalPenalty, Math.max(0, state.players.length - 1)));
+        if (recipients.length) {
+          const each = Math.floor(totalPenalty / recipients.length);
+          let remainder = totalPenalty % recipients.length;
+          for (const targetIdx of recipients) {
+            const amount = each + (remainder-- > 0 ? 1 : 0);
+            if (!amount) continue;
+            const taken = await drawPenaltyCards(targetIdx, amount);
+            addLog(`${state.players[targetIdx].name} бере ${taken} штрафні карти та пропускає хід.`);
+          }
+        }
+        addLog(`Штраф ${totalPenalty} карт розподілено між суперниками.`);
+        state.pendingDraw = 0;
+        state.pendingSkipAfterDraw = false;
+        state.pendingDrawType = null;
+        await advanceTurn(state.players.length);
+        return;
+      }
+
+      addLog(`${state.players[chooserIdx].name} залишає весь штраф наступному гравцю.`);
+      state.currentTurn = chooserIdx;
+      await advanceTurn(1);
+    }
+
     async function applyPendingPenaltyToPlayer(playerIdx) {
       const player = state.players[playerIdx];
       const count = state.pendingDraw;
-      let actuallyDrawn = 0;
-
-      for (let i = 0; i < count; i++) {
-        const card = drawOneFromDeck();
-        if (card) {
-          player.hand.push(card);
-          actuallyDrawn++;
-        }
-      }
-
-      SoundFX.cardDraw();
+      const actuallyDrawn = await drawPenaltyCards(playerIdx, count);
       addLog(`${player.name} бере штрафні карти: ${actuallyDrawn} шт.`);
 
       const shouldSkip = state.pendingSkipAfterDraw;
       state.pendingDraw = 0;
       state.pendingSkipAfterDraw = false;
       state.pendingDrawType = null;
+      state.pendingPenaltyChoice = null;
       state.hasDrawnThisTurn = false;
 
       if (shouldSkip) {
@@ -3355,6 +3497,14 @@
      * ============================================================================
      */
     function updateUI() {
+      const penaltyChoiceModal = document.getElementById('penaltyDistributionModal');
+      const canChoosePenaltyDistribution = state.pendingPenaltyChoice &&
+        state.pendingPenaltyChoice.playerIdx === getControlledPlayerIndex() && !state.isRoundOver;
+      if (penaltyChoiceModal) penaltyChoiceModal.classList.toggle('hidden', !canChoosePenaltyDistribution);
+      const penaltyChoiceText = document.getElementById('penaltyDistributionText');
+      if (penaltyChoiceText && canChoosePenaltyDistribution) {
+        penaltyChoiceText.textContent = `За кілька карт ${state.pendingPenaltyChoice.rank} нараховано штраф +${state.pendingDraw}. Виберіть, хто його візьме.`;
+      }
       if (!state.players || state.players.length === 0) return;
       if (!turnClockPaintTimer) {
         turnClockPaintTimer = setInterval(() => {
@@ -3458,8 +3608,8 @@
         botDiv.className = `pixel-box bot-card-box ${isTurn ? 'active-turn-ring' : ''}`;
         botDiv.innerHTML = `
           <div style="display: flex; align-items: center; gap: 8px;">
-            <div style="width: 26px; height: 26px; background: ${other.avatarColor}; border: 2px solid #000; display: flex; align-items: center; justify-content: center; color: #000; font-size: 9px; font-weight: bold;">
-              ${badgeText}
+            <div style="width: 26px; height: 26px; background: ${other.avatarColor}; border: 2px solid #000; display: flex; align-items: center; justify-content: center; color: #000; font-size: 9px; font-weight: bold; overflow:hidden;">
+              ${renderPlayerAvatar(other, badgeText, 26)}
             </div>
             <div>
               <div style="font-size: 9px; color: #fff;">${other.name}</div>
@@ -3479,7 +3629,7 @@
 
       const avatarEl = document.getElementById('playerAvatar');
       avatarEl.style.background = human.avatarColor;
-      avatarEl.textContent = human.name.slice(0, 2);
+      avatarEl.innerHTML = renderPlayerAvatar(human, human.name.slice(0, 2), 32);
 
       const playerZone = document.getElementById('playerZone');
       const activeTag = document.getElementById('playerActiveTag');
@@ -3574,8 +3724,9 @@
 
       document.getElementById('activeRulesSummary').innerHTML = `
         <div>• Ліміт очок: <b>${rules.scoreLimit}</b> (${rules.exactReset ? 'рівно = 0' : 'без скидання'})</div>
+        <div>• Очки за карти: <b>Валет — 20, дама й король — 10</b>; за 6–9 ${rules.lowCardsPoints === 'zero' ? '<b>0 очок</b>' : '<b>за номіналом</b>}</div>
         <div>• Туз (A): <b>${rules.acePoints} очок</b>; множник колоди <b>${rules.deckMultiplier ? 'подвоюється' : 'без змін'}</b></div>
-        <div>• Пікова загроза: <b>${rules.spadeSameRank ? 'спрацьовує лише на ту саму гідність' : 'спрацьовує при звичайному накритті'}</b></div>
+        <div>• Пікова загроза: <b>${rules.spadeSameRank ? 'спрацьовує лише на карту такого самого номіналу' : 'спрацьовує при звичайному накритті'}</b></div>
         <div>• Шістка (6): <b>${rules.sixRule === 'cover' ? 'обов’язково накривати' : 'звичайна'}</b></div>
         <div>• Сімка (7): <b>+${rules.sevenDraw} карт</b> (${rules.sevenSkip ? 'пропуск ходу' : 'без пропуску'})</div>
         <div>• Вісімка (8): <b>+${rules.eightDraw} карт</b> (${rules.eightSkip ? 'пропуск ходу' : 'без пропуску'})</div>
@@ -3643,6 +3794,7 @@
       confirmHotseatReady,
       toggleSelectCard,
       sayBridge,
+      resolvePenaltyDistribution,
       handlePlaySelectedCards,
       handlePlayerDrawClick,
       handlePlayerPassClick,
@@ -3676,6 +3828,18 @@
       if (isDiscordEnv) {
         if (badge) badge.classList.remove('hidden');
         if (quickBar) quickBar.classList.remove('hidden');
+        const DiscordSDKConstructor = window.DiscordSDKConstructor;
+        if (!DiscordSDKConstructor) return;
+        try {
+          const clientId = window.location.hostname.replace(/\.discordsays\.com$/i, '');
+          discordSdk = new DiscordSDKConstructor(clientId);
+          await discordSdk.ready();
+          await refreshDiscordParticipants();
+          await discordSdk.subscribe('ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE', refreshDiscordParticipants);
+        } catch (err) {
+          discordSdk = null;
+          console.warn('Discord SDK initialization skipped:', err);
+        }
       }
     }
 
@@ -3693,6 +3857,8 @@
       } catch (e) {}
     };
   </script>
+
+  <script type="module" src="./discord-sdk-loader.js"></script>
 
   <!-- АВАРІЙНИЙ ЗАХИСТ КНОПОК ДЛЯ DISCORD ACTIVITY (ПРАЦЮЄ ЗАВЖДИ) -->
   <script>
@@ -3741,6 +3907,15 @@
 
         const id = target.id || '';
         const text = (target.textContent || '').trim().toUpperCase();
+
+        if (id === 'btnPenaltySingle') {
+          safeCall('resolvePenaltyDistribution', 'single');
+          return;
+        }
+        if (id === 'btnPenaltySplit') {
+          safeCall('resolvePenaltyDistribution', 'split');
+          return;
+        }
 
         // Режими гри
         if (id === 'modeBtnSolo' || text.indexOf('1. ПРОТИ БОТІВ') !== -1) {
