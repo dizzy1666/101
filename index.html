@@ -3724,7 +3724,7 @@
 
       document.getElementById('activeRulesSummary').innerHTML = `
         <div>• Ліміт очок: <b>${rules.scoreLimit}</b> (${rules.exactReset ? 'рівно = 0' : 'без скидання'})</div>
-        <div>• Очки за карти: <b>Валет — 20, дама й король — 10</b>; за 6–9 ${rules.lowCardsPoints === 'zero' ? '<b>0 очок</b>' : '<b>за номіналом</b>}</div>
+        <div>• Очки за карти: <b>Валет — 20, дама й король — 10</b>; за 6–9 ${rules.lowCardsPoints === 'zero' ? '<b>0 очок</b>' : '<b>за номіналом</b>'}</div>
         <div>• Туз (A): <b>${rules.acePoints} очок</b>; множник колоди <b>${rules.deckMultiplier ? 'подвоюється' : 'без змін'}</b></div>
         <div>• Пікова загроза: <b>${rules.spadeSameRank ? 'спрацьовує лише на карту такого самого номіналу' : 'спрацьовує при звичайному накритті'}</b></div>
         <div>• Шістка (6): <b>${rules.sixRule === 'cover' ? 'обов’язково накривати' : 'звичайна'}</b></div>
