@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>101 — Піксельна Карткова Гра v1.3.5</title>
+  <title>101 — Піксельна Карткова Гра v1.3.6</title>
   <!-- Піксельний шрифт з підтримкою кирилиці (з безпечним моноширинним фолбеком для Discord CSP) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -715,7 +715,7 @@
     <div class="brand-wrap">
       <div class="brand-icon">♠</div>
       <div>
-          <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.5</span></h1>
+          <h1 class="brand-title">101: PIXEL EDITION <span style="font-size: 9px; color: #38bdf8;">v1.3.6</span></h1>
         <p class="brand-sub">КОЛОДА 36 КАРТ • КАСТОМНІ ПРАВИЛА</p>
       </div>
     </div>
@@ -951,14 +951,16 @@
           </select>
         </div>
 
-        <div class="rule-row">
-        <label>Штраф Пікової загрози:</label>
-        <select id="cfgSpadeDraw" onchange="saveRulesFromUI()" class="pixel-select">
-          <option value="4" selected>+4 карти</option>
-          <option value="5">+5 карт</option>
+      <div class="rule-row">
+        <label>Пікова загроза — штраф і хід:</label>
+        <select id="cfgSpadePenalty" onchange="saveRulesFromUI()" class="pixel-select">
+          <option value="4_skip">4 карти й пропустити хід</option>
+          <option value="4_continue">4 карти й продовжити хід</option>
+          <option value="5_skip">5 карт і пропустити хід</option>
+          <option value="5_continue">5 карт і продовжити хід</option>
         </select>
       </div>
-      <div class="rule-row"><label>Очки за 6, 7, 8 і 9:</label><select id="cfgLowCardsPoints" onchange="saveRulesFromUI()" class="pixel-select"><option value="face">Нараховувати за номіналом</option><option value="zero">Не нараховувати</option></select></div>
+      <div class="rule-row"><label>Карти 6, 7, 8 і 9 нараховують очки?</label><select id="cfgLowCardsPoints" onchange="saveRulesFromUI()" class="pixel-select"><option value="face">Так, за номіналом</option><option value="zero">Ні, 0 очок</option></select></div>
       <div class="rule-row"><label>Туз (A) — очки:</label><select id="cfgAcePoints" onchange="saveRulesFromUI()" class="pixel-select"><option value="11">11 очок</option><option value="15">15 очок</option></select></div>
       <div class="rule-row"><label>Кратність після перевороту колоди:</label><select id="cfgDeckMultiplier" onchange="saveRulesFromUI()" class="pixel-select"><option value="false">Не підвищується</option><option value="true">Подвоюється щоразу</option></select></div>
       <div class="rule-row"><label>Пікова загроза діє лише на карту такого самого номіналу:</label><select id="cfgSpadeSameRank" onchange="saveRulesFromUI()" class="pixel-select"><option value="true">Так</option><option value="false">Ні</option></select></div>
@@ -1488,6 +1490,9 @@
         const el = document.getElementById(id);
         return el ? el.value : fallback;
       };
+      const spadePenalty = /^(4|5)_(skip|continue)$/.exec(
+        getVal('cfgSpadePenalty', `${rules.spadeDraw || 4}_${rules.spadeSkip === false ? 'continue' : 'skip'}`)
+      ) || ['4_skip', '4', 'skip'];
       rules = {
         botCount: parseInt(getVal('cfgBotCount', '2'), 10),
         initialCards: parseInt(getVal('cfgInitialCards', '4'), 10),
@@ -1502,9 +1507,9 @@
         stackDraw: getVal('cfgStackDraw', 'true') === 'true',
         wildRank: getVal('cfgWildRank', 'Q'),
         spadeThreat: getVal('cfgSpadeThreat', 'K'),
-        spadeDraw: parseInt(getVal('cfgSpadeDraw', '4'), 10),
+        spadeDraw: parseInt(spadePenalty[1], 10),
         spadeSameRank: getVal('cfgSpadeSameRank', 'true') === 'true',
-        spadeSkip: getVal('cfgSpadeSkip', 'true') === 'true',
+        spadeSkip: spadePenalty[2] === 'skip',
         aceSkip: getVal('cfgAceSkip', 'true') === 'true',
         acePoints: parseInt(getVal('cfgAcePoints', '11'), 10),
         deckMultiplier: getVal('cfgDeckMultiplier', 'false') === 'true',
@@ -1542,9 +1547,8 @@
       setVal('cfgStackDraw', rules.stackDraw);
       setVal('cfgWildRank', rules.wildRank);
       setVal('cfgSpadeThreat', rules.spadeThreat);
-      setVal('cfgSpadeDraw', rules.spadeDraw);
+      setVal('cfgSpadePenalty', `${rules.spadeDraw}_${rules.spadeSkip === false ? 'continue' : 'skip'}`);
       setVal('cfgSpadeSameRank', rules.spadeSameRank);
-      setVal('cfgSpadeSkip', rules.spadeSkip);
       setVal('cfgAceSkip', rules.aceSkip);
       setVal('cfgAcePoints', rules.acePoints);
       setVal('cfgDeckMultiplier', rules.deckMultiplier);
